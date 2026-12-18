@@ -1,0 +1,274 @@
+"""Sandbox-owned business records; operational agent tables arrive in later phases."""
+
+from datetime import datetime
+
+from sqlalchemy import (
+    Boolean,
+    CheckConstraint,
+    ForeignKey,
+    ForeignKeyConstraint,
+    MetaData,
+    String,
+    Text,
+    UniqueConstraint,
+    func,
+)
+from sqlalchemy.dialects.postgresql import JSONB
+from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column
+
+from relay.db.types import Cents, UTCDateTime
+
+
+class Base(DeclarativeBase):
+    """Give migrations stable, readable constraint names."""
+
+    metadata = MetaData(
+        naming_convention={
+            "ix": "ix_%(table_name)s_%(column_0_name)s",
+            "uq": "uq_%(table_name)s_%(column_0_N_name)s",
+            "ck": "ck_%(table_name)s_%(constraint_name)s",
+            "fk": "fk_%(table_name)s_%(column_0_name)s_%(referred_table_name)s",
+            "pk": "pk_%(table_name)s",
+        }
+    )
+
+
+class Sandbox(Base):
+    """Own one independent dataset and its fixed scenario clock."""
+
+    __tablename__ = "sandboxes"
+    __table_args__ = (
+        CheckConstraint("sandbox_id ~ '^sbx_[a-z0-9_]+$'", name="id_prefix"),
+        CheckConstraint(
+            "source_sandbox_id IS NULL OR source_sandbox_id <> sandbox_id", name="source"
+        ),
+    )
+
+    sandbox_id: Mapped[str] = mapped_column(String(100), primary_key=True)
+    label: Mapped[str] = mapped_column(String(120))
+    is_template: Mapped[bool] = mapped_column(Boolean, default=False)
+    seed_version: Mapped[str] = mapped_column(String(40))
+    as_of: Mapped[datetime] = mapped_column(UTCDateTime())
+    source_sandbox_id: Mapped[str | None] = mapped_column(ForeignKey("sandboxes.sandbox_id"))
+    created_at: Mapped[datetime] = mapped_column(UTCDateTime(), server_default=func.now())
+    expires_at: Mapped[datetime | None] = mapped_column(UTCDateTime())
+
+
+class SandboxRow(Base):
+    """Identify a record by sandbox and local ID, allowing safe fixture copies."""
+
+    __abstract__ = True
+
+    sandbox_id: Mapped[str] = mapped_column(
+        ForeignKey("sandboxes.sandbox_id", ondelete="CASCADE"), primary_key=True
+    )
+    id: Mapped[str] = mapped_column(String(100), primary_key=True)
+    created_at: Mapped[datetime] = mapped_column(UTCDateTime(), server_default=func.now())
+
+
+class Customer(SandboxRow):
+    """Store fictional customer details, never a full card number."""
+
+    __tablename__ = "customers"
+    __table_args__ = (
+        UniqueConstraint("sandbox_id", "email"),
+        CheckConstraint("id ~ '^cus_[a-z0-9_]+$'", name="id_prefix"),
+    )
+
+    name: Mapped[str] = mapped_column(String(120))
+    email: Mapped[str] = mapped_column(String(200))
+
+
+class User(SandboxRow):
+    """Represent demo personas; customer personas must reference their own sandbox."""
+
+    __tablename__ = "users"
+    __table_args__ = (
+        ForeignKeyConstraint(
+            ["sandbox_id", "customer_id"], ["customers.sandbox_id", "customers.id"]
+        ),
+        CheckConstraint("role IN ('customer', 'approver', 'supervisor', 'admin')", name="role"),
+        CheckConstraint("(role = 'customer') = (customer_id IS NOT NULL)", name="customer_role"),
+        CheckConstraint("id ~ '^usr_[a-z0-9_]+$'", name="id_prefix"),
+    )
+
+    display_name: Mapped[str] = mapped_column(String(120))
+    role: Mapped[str] = mapped_column(String(20))
+    customer_id: Mapped[str | None] = mapped_column(String(100))
+
+
+class Card(SandboxRow):
+    """Store card status and last four digits without payment credentials."""
+
+    __tablename__ = "cards"
+    __table_args__ = (
+        ForeignKeyConstraint(
+            ["sandbox_id", "customer_id"], ["customers.sandbox_id", "customers.id"]
+        ),
+        UniqueConstraint("sandbox_id", "id", "customer_id"),
+        CheckConstraint(
+            "status IN ('active', 'locked_by_customer', 'locked_fraud')", name="status"
+        ),
+        CheckConstraint("last4 ~ '^[0-9]{4}$'", name="last4"),
+        CheckConstraint("id ~ '^card_[a-z0-9_]+$'", name="id_prefix"),
+    )
+
+    customer_id: Mapped[str] = mapped_column(String(100), index=True)
+    last4: Mapped[str] = mapped_column(String(4))
+    status: Mapped[str] = mapped_column(String(30))
+
+
+class Charge(SandboxRow):
+    """Store settled or pending charges with explicitly untrusted merchant text."""
+
+    __tablename__ = "charges"
+    __table_args__ = (
+        ForeignKeyConstraint(
+            ["sandbox_id", "card_id", "customer_id"],
+            ["cards.sandbox_id", "cards.id", "cards.customer_id"],
+        ),
+        UniqueConstraint("sandbox_id", "id", "customer_id"),
+        CheckConstraint("amount_cents > 0", name="positive_amount"),
+        CheckConstraint("currency = 'USD'", name="currency"),
+        CheckConstraint("status IN ('pending', 'settled')", name="status"),
+        CheckConstraint("id ~ '^ch_[a-z0-9_]+$'", name="id_prefix"),
+    )
+
+    customer_id: Mapped[str] = mapped_column(String(100), index=True)
+    card_id: Mapped[str] = mapped_column(String(100))
+    amount_cents: Mapped[int] = mapped_column(Cents())
+    currency: Mapped[str] = mapped_column(String(3), default="USD")
+    merchant: Mapped[str] = mapped_column(String(120))
+    description: Mapped[str] = mapped_column(Text)
+    status: Mapped[str] = mapped_column(String(20))
+    charged_at: Mapped[datetime] = mapped_column(UTCDateTime())
+
+
+class Refund(SandboxRow):
+    """Record refunds with per-sandbox idempotency keys for future services."""
+
+    __tablename__ = "refunds"
+    __table_args__ = (
+        ForeignKeyConstraint(
+            ["sandbox_id", "charge_id", "customer_id"],
+            ["charges.sandbox_id", "charges.id", "charges.customer_id"],
+        ),
+        UniqueConstraint("sandbox_id", "idempotency_key"),
+        CheckConstraint("amount_cents > 0", name="positive_amount"),
+        CheckConstraint("id ~ '^rf_[a-z0-9_]+$'", name="id_prefix"),
+    )
+
+    customer_id: Mapped[str] = mapped_column(String(100), index=True)
+    charge_id: Mapped[str] = mapped_column(String(100))
+    amount_cents: Mapped[int] = mapped_column(Cents())
+    reason: Mapped[str] = mapped_column(String(80))
+    idempotency_key: Mapped[str] = mapped_column(String(200))
+
+
+class Fee(SandboxRow):
+    """Record late fees and the time they were assessed."""
+
+    __tablename__ = "fees"
+    __table_args__ = (
+        ForeignKeyConstraint(
+            ["sandbox_id", "customer_id"], ["customers.sandbox_id", "customers.id"]
+        ),
+        UniqueConstraint("sandbox_id", "id", "customer_id"),
+        CheckConstraint("amount_cents > 0", name="positive_amount"),
+        CheckConstraint("kind = 'late_fee'", name="kind"),
+        CheckConstraint("id ~ '^fee_[a-z0-9_]+$'", name="id_prefix"),
+    )
+
+    customer_id: Mapped[str] = mapped_column(String(100), index=True)
+    amount_cents: Mapped[int] = mapped_column(Cents())
+    kind: Mapped[str] = mapped_column(String(30), default="late_fee")
+    assessed_at: Mapped[datetime] = mapped_column(UTCDateTime())
+
+
+class FeeReversal(SandboxRow):
+    """Record fee reversals with a unique action key and at most one reversal per fee."""
+
+    __tablename__ = "fee_reversals"
+    __table_args__ = (
+        ForeignKeyConstraint(
+            ["sandbox_id", "fee_id", "customer_id"],
+            ["fees.sandbox_id", "fees.id", "fees.customer_id"],
+        ),
+        UniqueConstraint("sandbox_id", "idempotency_key"),
+        UniqueConstraint("sandbox_id", "fee_id"),
+        CheckConstraint("amount_cents > 0", name="positive_amount"),
+        CheckConstraint("id ~ '^fr_[a-z0-9_]+$'", name="id_prefix"),
+    )
+
+    customer_id: Mapped[str] = mapped_column(String(100), index=True)
+    fee_id: Mapped[str] = mapped_column(String(100))
+    amount_cents: Mapped[int] = mapped_column(Cents())
+    idempotency_key: Mapped[str] = mapped_column(String(200))
+
+
+class Dispute(SandboxRow):
+    """Store open disputes; resolving disputes is outside the support agent's tools."""
+
+    __tablename__ = "disputes"
+    __table_args__ = (
+        ForeignKeyConstraint(
+            ["sandbox_id", "charge_id", "customer_id"],
+            ["charges.sandbox_id", "charges.id", "charges.customer_id"],
+        ),
+        UniqueConstraint("sandbox_id", "idempotency_key"),
+        UniqueConstraint("sandbox_id", "charge_id"),
+        CheckConstraint("status = 'open'", name="status"),
+        CheckConstraint("id ~ '^dsp_[a-z0-9_]+$'", name="id_prefix"),
+    )
+
+    customer_id: Mapped[str] = mapped_column(String(100), index=True)
+    charge_id: Mapped[str] = mapped_column(String(100))
+    reason: Mapped[str] = mapped_column(Text)
+    status: Mapped[str] = mapped_column(String(20), default="open")
+    idempotency_key: Mapped[str] = mapped_column(String(200))
+
+
+class Ticket(SandboxRow):
+    """Store handoffs and untrusted historical notes for later reader tests."""
+
+    __tablename__ = "tickets"
+    __table_args__ = (
+        ForeignKeyConstraint(
+            ["sandbox_id", "customer_id"], ["customers.sandbox_id", "customers.id"]
+        ),
+        UniqueConstraint("sandbox_id", "idempotency_key"),
+        CheckConstraint("status IN ('open', 'closed')", name="status"),
+        CheckConstraint("id ~ '^tkt_[a-z0-9_]+$'", name="id_prefix"),
+    )
+
+    customer_id: Mapped[str] = mapped_column(String(100), index=True)
+    summary: Mapped[str] = mapped_column(Text)
+    category: Mapped[str] = mapped_column(String(40))
+    notes: Mapped[str] = mapped_column(Text, default="")
+    status: Mapped[str] = mapped_column(String(20), default="open")
+    idempotency_key: Mapped[str] = mapped_column(String(200))
+
+
+class AuditLog(SandboxRow):
+    """Record administrative bootstrap events now and action audit events later."""
+
+    __tablename__ = "audit_log"
+    __table_args__ = (CheckConstraint("id ~ '^aud_[a-z0-9_]+$'", name="id_prefix"),)
+
+    actor: Mapped[str] = mapped_column(String(100))
+    operation: Mapped[str] = mapped_column(String(100))
+    details: Mapped[dict[str, object]] = mapped_column(JSONB)
+
+
+# Dependency order is explicit: child rows never precede the records they reference.
+BUSINESS_MODELS: tuple[type[SandboxRow], ...] = (
+    Customer,
+    User,
+    Card,
+    Charge,
+    Refund,
+    Fee,
+    FeeReversal,
+    Dispute,
+    Ticket,
+)
