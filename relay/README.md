@@ -11,6 +11,28 @@ human, or are refused.
 
 See [`docs/PROGRESS.md`](docs/PROGRESS.md).
 
+## Run the foundations
+
+Install [uv 0.14.0](https://docs.astral.sh/uv/getting-started/installation/),
+Git, Make and Docker with Compose, and start Docker. `uv` installs the pinned
+Python 3.12.16 automatically; a system Python is not required.
+
+From Git's root (`TwoPhase/`) or this directory:
+
+```sh
+make setup
+make up
+make check
+```
+
+Setup creates `relay/.env` from the commented example only if it is absent.
+The sample credentials are for local fictional data. Postgres listens on
+`127.0.0.1:55432`; Redis listens on `127.0.0.1:56379`. `make down` stops both
+services and keeps the Postgres volume. There is no running agent or UI yet.
+
+See the [Phase 0 guide](learn/phase-00-foundations.md) for explanations,
+troubleshooting and service checks.
+
 ## For coding agents
 
 Start with [`AGENTS.md`](AGENTS.md).
