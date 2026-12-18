@@ -1,0 +1,15 @@
+repos:
+  - repo: local
+    hooks:
+      - id: relay-ruff
+        name: Relay lint
+        entry: uv run --project relay --locked ruff check --config relay/pyproject.toml
+        language: system
+        types: [python]
+        files: ^relay/
+      - id: relay-format
+        name: Relay format
+        entry: uv run --project relay --locked ruff format --check --config relay/pyproject.toml
+        language: system
+        types: [python]
+        files: ^relay/
