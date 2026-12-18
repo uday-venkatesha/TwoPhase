@@ -1,0 +1,43 @@
+name: Phase 0 checks
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: relay
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          version: "0.14.0"
+          working-directory: relay
+          enable-cache: true
+          cache-dependency-glob: uv.lock
+      - name: Install locked dependencies and hooks
+        run: make setup
+      - name: Check code
+        run: make check
+      - name: Check all commit hooks
+        working-directory: .
+        run: uv run --project relay --locked pre-commit run --all-files
+      - name: Start infrastructure
+        run: make up
+      - name: Check real services
+        run: |
+          docker compose ps
+          sh scripts/check_services.sh
+      - name: Show service logs on failure
+        if: failure()
+        run: docker compose logs --no-color --tail=60
+      - name: Stop infrastructure
+        if: always()
+        run: make down
