@@ -14,7 +14,7 @@ read when starting a new session.
 | Phase | Status | PR | Learn guide | Notes |
 |---|---|---|---|---|
 | 0 Foundations | merged | [#1](https://github.com/uday-venkatesha/TwoPhase/pull/1) | [Guide](../learn/phase-00-foundations.md) | 17 tests at phase completion; clean clone and live services passed |
-| 1 Data and policies | verified; awaiting review | pending | [Guide](../learn/phase-01-data-and-policies.md) | 54 tests; repeated migration/seed and clean Postgres setup pass |
+| 1 Data and policies | verified; awaiting review | [#2](https://github.com/uday-venkatesha/TwoPhase/pull/2) | [Guide](../learn/phase-01-data-and-policies.md) | 54 tests; repeated migration/seed and clean Postgres setup pass |
 | 2 Domain services | not started | | | |
 | 3 MCP servers | not started | | | |
 | 4 Naive agent | not started | | | |
