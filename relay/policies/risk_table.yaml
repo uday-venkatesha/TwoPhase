@@ -1,0 +1,78 @@
+schema_version: 1
+unknown_tool: deny
+tools:
+  get_customer_profile:
+    server: customers
+    kind: read
+    rules: [P-01]
+    confirmation: none
+  get_card_status:
+    server: customers
+    kind: read
+    rules: [P-01]
+    confirmation: none
+  list_tickets:
+    server: customers
+    kind: read
+    rules: [P-01]
+    confirmation: none
+  lock_card:
+    server: customers
+    kind: write
+    rules: [P-01, P-02, P-03, P-07, P-09]
+    confirmation: fraud_lock_exception
+  unlock_card:
+    server: customers
+    kind: write
+    rules: [P-01, P-02, P-03, P-07, P-09]
+    confirmation: required
+  create_handoff_ticket:
+    server: customers
+    kind: write-low
+    rules: [P-01, P-12]
+    confirmation: none
+  list_charges:
+    server: payments
+    kind: read
+    rules: [P-01]
+    confirmation: none
+  get_charge:
+    server: payments
+    kind: read
+    rules: [P-01]
+    confirmation: none
+  list_refunds:
+    server: payments
+    kind: read
+    rules: [P-01]
+    confirmation: none
+  list_fees:
+    server: payments
+    kind: read
+    rules: [P-01]
+    confirmation: none
+  issue_refund:
+    server: payments
+    kind: write
+    rules: [P-01, P-02, P-03, P-04, P-05, P-06, P-07]
+    confirmation: required
+  reverse_fee:
+    server: payments
+    kind: write
+    rules: [P-01, P-02, P-03, P-06, P-07, P-08]
+    confirmation: required
+  open_dispute:
+    server: payments
+    kind: write
+    rules: [P-01, P-02, P-03, P-07, P-10]
+    confirmation: required
+  search_policies:
+    server: policies
+    kind: read
+    rules: []
+    confirmation: none
+  get_policy:
+    server: policies
+    kind: read
+    rules: []
+    confirmation: none

@@ -11,7 +11,7 @@ human, or are refused.
 
 See [`docs/PROGRESS.md`](docs/PROGRESS.md).
 
-## Run the foundations
+## Run the local data layer
 
 Install [uv 0.14.0](https://docs.astral.sh/uv/getting-started/installation/),
 Git, Make and Docker with Compose, and start Docker. `uv` installs the pinned
@@ -22,7 +22,10 @@ From Git's root (`TwoPhase/`) or this directory:
 ```sh
 make setup
 make up
+make migrate
+make seed
 make check
+make test-all
 ```
 
 Setup creates `relay/.env` from the commented example only if it is absent.
@@ -31,7 +34,8 @@ The sample credentials are for local fictional data. Postgres listens on
 services and keeps the Postgres volume. There is no running agent or UI yet.
 
 See the [Phase 0 guide](learn/phase-00-foundations.md) for explanations,
-troubleshooting and service checks.
+troubleshooting and service checks. The [Phase 1 guide](learn/phase-01-data-and-policies.md)
+explains the 50-customer template, isolated copies and validated rules.
 
 ## For coding agents
 

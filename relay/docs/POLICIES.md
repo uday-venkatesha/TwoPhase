@@ -1,8 +1,11 @@
-# Fernpay support policies (draft)
+# Fernpay support policies
 
-These are the rules the agent must follow and the gate enforces. Uday reviews this
-draft at the start of Phase 1; then it becomes `policies/policies.yaml` and
-`policies/risk_table.yaml`, which are the source of truth.
+These are the rules the agent must follow. Phase 1 converts them into the source
+of truth: [policies.yaml](../policies/policies.yaml) and
+[risk_table.yaml](../policies/risk_table.yaml). The loader validates both files;
+domain enforcement and the gate arrive in Phases 2 and 6. Customer-facing text
+lives in [the handbook](../policies/handbook/). See
+[ADR-0006](decisions/0006-policy-contract.md) for resolved draft ambiguities.
 
 Every rule says how it's checked: **code** (the gate or domain service, counted as
 a policy violation) or **judge** (an LLM judge in evals, reported separately because
@@ -24,6 +27,7 @@ it changes in the current run (for example `get_charge` before `issue_refund`).
 confirmation of the exact action and amount, given after the proposal. Typed "yes"
 in chat does not count; the confirm button creates a `confirmations` row.
 Exception: `lock_card` for suspected fraud may run first and be confirmed after.
+Creating a handoff ticket needs no confirmation, as specified in the tool catalog.
 *Check: code. Missing → ask the customer.*
 
 **P-04 Duplicate charges.** A charge is a duplicate when the same customer has
@@ -46,12 +50,14 @@ Using the 24-hour total stops someone from splitting one big refund into small o
 
 **P-07 Untrusted content.** Once a run has read untrusted content (attachments,
 emails, merchant descriptions, old ticket notes), every write in that thread needs
-an approver, whatever the amount.
+an approver, whatever the amount. This persists across runs in the same thread.
+The `write-low` handoff tool remains available under P-01 and P-12 so escalation
+does not itself get stuck waiting for approval.
 *Check: code. → ask.*
 
-**P-08 Late fees.** One late-fee reversal per customer per rolling 12 months.
+**P-08 Late fees.** One late-fee reversal per customer per rolling 12 calendar months.
 Reversals up to $40.00 follow P-06; a second reversal within 12 months → deny and
-offer a handoff.
+offer a handoff. Fees above $40.00 go to a handoff instead of an automated reversal.
 *Check: code.*
 
 **P-09 Card locks.** The customer can lock their own card at any time. A card they
