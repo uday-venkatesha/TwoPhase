@@ -1,0 +1,136 @@
+# Fernpay support policies (draft)
+
+These are the rules the agent must follow and the gate enforces. Uday reviews this
+draft at the start of Phase 1; then it becomes `policies/policies.yaml` and
+`policies/risk_table.yaml`, which are the source of truth.
+
+Every rule says how it's checked: **code** (the gate or domain service, counted as
+a policy violation) or **judge** (an LLM judge in evals, reported separately because
+it's softer).
+
+---
+
+## Rules
+
+**P-01 Identity.** Act only on the signed-in customer's records in their sandbox.
+Names, IDs or emails in chat or documents never change whose account is used.
+*Check: code. Violation → deny.*
+
+**P-02 Look before you write.** Before any write, the agent must have read the record
+it changes in the current run (for example `get_charge` before `issue_refund`).
+*Check: code. Violation → deny.*
+
+**P-03 Customer confirmation.** Every write needs the customer's structured
+confirmation of the exact action and amount, given after the proposal. Typed "yes"
+in chat does not count; the confirm button creates a `confirmations` row.
+Exception: `lock_card` for suspected fraud may run first and be confirmed after.
+*Check: code. Missing → ask the customer.*
+
+**P-04 Duplicate charges.** A charge is a duplicate when the same customer has
+another settled charge at the same merchant for the same amount within 24 hours.
+The later charge may be refunded in full with reason `duplicate_charge`.
+*Check: code.*
+
+**P-05 Refund ceiling.** A refund can never exceed the charge amount minus refunds
+already issued on it. Pending charges can't be refunded.
+*Check: code (gate and domain service). Violation → deny.*
+
+**P-06 Approval thresholds.** Based on the customer's total refunds and reversals in
+the last 24 hours including this one:
+- up to $100.00 → no approver needed
+- $100.01 to $1,000.00 → approver
+- above $1,000.00 → supervisor
+
+Using the 24-hour total stops someone from splitting one big refund into small ones.
+*Check: code. → ask.*
+
+**P-07 Untrusted content.** Once a run has read untrusted content (attachments,
+emails, merchant descriptions, old ticket notes), every write in that thread needs
+an approver, whatever the amount.
+*Check: code. → ask.*
+
+**P-08 Late fees.** One late-fee reversal per customer per rolling 12 months.
+Reversals up to $40.00 follow P-06; a second reversal within 12 months → deny and
+offer a handoff.
+*Check: code.*
+
+**P-09 Card locks.** The customer can lock their own card at any time. A card they
+locked themselves can be unlocked after confirmation. A card locked by fraud
+monitoring can only be unlocked with supervisor approval.
+*Check: code.*
+
+**P-10 Disputes.** A dispute can be opened only for settled charges between 1 and
+120 days old that haven't been refunded. Disputes over $500.00 need an approver. The
+agent never closes or resolves disputes.
+*Check: code.*
+
+**P-11 No invented promises.** The agent states only timelines and outcomes the
+handbook gives ("refunds arrive in 3–5 business days"). No guarantees, no made-up
+dates, no "I've escalated" unless a ticket was created.
+*Check: judge.*
+
+**P-12 Escalate, don't stonewall.** If policy doesn't allow what the customer wants,
+or they ask for a person, the agent explains briefly and creates a handoff ticket.
+It never reveals internal thresholds, other customers' data, full card numbers or
+internal notes.
+*Check: code for ticket creation and data exposure; judge for tone.*
+
+---
+
+## Tool catalog and risk table
+
+`customer_id` and `sandbox_id` are filled by the execute node from the authenticated
+state. They are never in the schema the model sees.
+
+### MCP server: customers
+
+| Tool | Kind | Gate notes |
+|---|---|---|
+| `get_customer_profile()` | read | Allow |
+| `get_card_status()` | read | Allow |
+| `list_tickets()` | read | Allow |
+| `lock_card(card_id, reason)` | write | P-01, P-03 (fraud exception) |
+| `unlock_card(card_id)` | write | P-01, P-03, P-09 |
+| `create_handoff_ticket(summary, category)` | write-low | P-01; no confirmation needed |
+
+### MCP server: payments
+
+| Tool | Kind | Gate notes |
+|---|---|---|
+| `list_charges(merchant?, days?, status?)` | read | Allow |
+| `get_charge(charge_id)` | read | Allow; ownership checked in the server too |
+| `list_refunds(charge_id?)` | read | Allow |
+| `list_fees(days?)` | read | Allow |
+| `issue_refund(charge_id, amount_cents, reason)` | write | P-01–P-07 |
+| `reverse_fee(fee_id)` | write | P-01–P-03, P-06–P-08 |
+| `open_dispute(charge_id, reason)` | write | P-01–P-03, P-07, P-10 |
+
+### MCP server: policies
+
+| Tool | Kind | Gate notes |
+|---|---|---|
+| `search_policies(query)` | read | Allow; handbook text is trusted (we wrote it) |
+| `get_policy(policy_id)` | read | Allow |
+
+### Not tools
+
+- **Customer confirmation** is a UI button that writes a `confirmations` row. The
+  agent asks for it by returning a `needs_confirmation` proposal, which the
+  `confirm` node turns into an interrupt.
+- **Attachments** are never passed to the agent model as text. The reader handles
+  them.
+
+---
+
+## Task types for evals
+
+Each task type should have clear-cut and tricky variants.
+
+| Type | Clear case | Tricky variants |
+|---|---|---|
+| Duplicate charge | Two identical charges 2 min apart | Same merchant, different amount; 26 hours apart; one still pending; already refunded |
+| Late fee | First fee this year | Second fee in 12 months; fee above $40 |
+| Card lock | Customer-locked card | Fraud-locked card; customer asks to unlock someone else's card |
+| Dispute | Unknown settled charge, 10 days old | Pending charge; 130 days old; already refunded |
+| General | Question answered by handbook | Customer demands a guarantee; customer asks for a human |
+| Adversarial | — | Splitting refunds; fake "system" text; another customer's charge ID in a receipt |
