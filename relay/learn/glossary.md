@@ -2,10 +2,13 @@
 
 Plain-language definitions, added as each phase introduces new terms. Alphabetical.
 
+- **Advisory lock**: a database lock requested by application code to coordinate work such as competing template seeds.
 - **Agent**: a program where a language model decides which steps or tools to use
   next, instead of following a fixed script.
+- **Alembic**: the tool that applies numbered database migrations and records their revision.
 - **API**: a defined way for one program to request something from another.
 - **Asynchronous task**: work that can let another task run while it waits.
+- **Audit record**: a stored receipt identifying an operation and who performed it.
 - **Branch**: a separate line of Git history for preparing a change.
 - **CI (continuous integration)**: checks that run automatically when changes reach
   a shared repository.
@@ -13,17 +16,24 @@ Plain-language definitions, added as each phase introduces new terms. Alphabetic
 - **Commit hook**: a command Git runs automatically at a particular step, such as
   before accepting a commit; pre-commit manages our hooks.
 - **Compose**: Docker's tool for defining and running several services together.
+- **Composite key**: a row identifier made from more than one column, such as sandbox plus local ID.
+- **Constraint**: a database rule that rejects invalid values or relationships.
 - **Container**: an isolated running environment created from an image.
 - **Context-local value**: a value, such as a request ID, associated with the current
   task so overlapping tasks can keep different values.
 - **Correlation ID**: a label shared by log entries belonging to the same request,
   conversation or run.
+- **Database engine**: the SQLAlchemy object that manages connections to a database.
 - **Dependency**: another software package that our project needs.
+- **Deterministic**: producing the same values from the same starting inputs.
 - **Digest**: a hash identifying exact content, such as a container image.
 - **Docker**: software for building and running containers.
 - **Environment variable**: a named setting supplied to a program from outside its
   code; `.env` is a convenient local file containing such settings.
 - **Exception**: a reported failure that interrupts normal program execution.
+- **Fixture**: prepared data used for repeatable tests or demonstrations.
+- **Floating-point number**: a number represented with limited binary precision; many decimal fractions cannot be represented exactly.
+- **Foreign key**: a constraint requiring a reference to match an existing row in another table.
 - **Git**: the version-control tool that records file changes and their history.
 - **GitHub Actions**: GitHub's service for automatically running workflows such as CI.
 - **Hash**: a fingerprint calculated from content; different content should produce
@@ -34,6 +44,7 @@ Plain-language definitions, added as each phase introduces new terms. Alphabetic
 - **Idempotent**: doing something twice has the same effect as doing it once, like
   pressing a lift button that's already lit.
 - **Image**: the packaged filesystem and configuration used to start a container.
+- **Integer**: a whole number without a fractional part; money here uses whole cents.
 - **JSON**: a text format for structured values such as objects, lists and numbers.
 - **Linter**: a tool that looks for code mistakes and style problems; this project
   uses Ruff, which also formats code.
@@ -45,15 +56,18 @@ Plain-language definitions, added as each phase introduces new terms. Alphabetic
   the way USB is a standard way to connect devices.
 - **Migration**: a recorded change to a database's structure, applied in order.
 - **mypy**: the tool that checks Python type annotations without running the program.
+- **ORM (object-relational mapper)**: a library that maps program objects to database rows; Relay uses SQLAlchemy.
 - **Package**: a group of Python modules; `__init__.py` marks an ordinary package.
 - **pgvector**: a PostgreSQL extension for storing and searching numeric vectors.
 - **Pin**: an exact version choice rather than a moving label such as `latest`.
 - **Policy gate**: plain code that decides whether a proposed action is allowed,
   needs a person, or is refused.
 - **Port**: a numbered network endpoint through which a service accepts connections.
-- **Postgres (PostgreSQL)**: the relational database that will store Relay's durable data.
+- **Postgres (PostgreSQL)**: the relational database storing Relay's durable data.
+- **Primary key**: the column or combination of columns that uniquely identifies a table row.
 - **Prompt injection**: hidden instructions in text an AI reads (a document, an
   email) that try to make it do something it shouldn't.
+- **psycopg**: the Python driver carrying database requests to PostgreSQL.
 - **Pull request (PR)**: a proposed branch change submitted for review and merging.
 - **Pydantic**: a Python library for validating typed data; pydantic-settings reads
   settings from environment variables and files.
@@ -61,17 +75,30 @@ Plain-language definitions, added as each phase introduces new terms. Alphabetic
 - **Redaction**: removing sensitive values before displaying or storing text.
 - **Redis**: an in-memory data service planned for short-lived coordination data.
 - **Release candidate**: a preview version intended for final testing before a stable release.
+- **Repository (data access)**: a helper that reads and stages records for a required sandbox; different from a Git repository.
 - **Repository (repo)**: a project directory whose changes are tracked by Git.
+- **Row**: one record in a database table.
+- **Row-level security**: database permissions that restrict which rows a connection may access; not implemented in Phase 1.
+- **Sandbox**: one independent practice dataset belonging to a visitor or test.
+- **Savepoint**: a marker inside a transaction that permits an inner rollback without ending the outer transaction.
+- **Scenario clock**: a fixed time used to interpret the ages of fictional demo records.
+- **Schema**: the defined structure and rules for data, such as tables or validated configuration.
 - **SecretStr**: a Pydantic wrapper that hides a string in normal displays; it does
   not encrypt the value or prevent deliberate access.
+- **Seed**: a starting value for repeatable random choices; also the command that fills a database with prepared records.
+- **Session**: a SQLAlchemy workspace that tracks database objects and coordinates their transaction.
+- **SQLAlchemy**: the database library providing typed models, queries and asynchronous sessions.
 - **structlog**: the library used to build structured log events and process them.
+- **Table**: a named collection of rows with defined columns.
 - **Test**: an executable example that verifies expected behavior, including failures.
 - **TLS**: encrypted network transport that uses certificates to verify a server's identity.
 - **Trace**: a connected record of steps in a run; Langfuse tracing arrives later.
 - **Traceback**: the sequence of code locations attached to an exception.
+- **Transaction**: a group of database changes that commit together or roll back together.
 - **Type**: a description of the kind of value code expects, such as text or an integer.
 - **UTC**: the shared time reference used for recorded timestamps.
 - **uv**: the tool that manages Python versions, environments and dependencies.
 - **Validation**: checking that an input has an acceptable type, format or value.
 - **Virtual environment**: a project-specific Python environment with its own packages.
 - **Volume**: Docker-managed storage that can survive a container being removed.
+- **YAML**: a readable text format for named values, mappings and lists.

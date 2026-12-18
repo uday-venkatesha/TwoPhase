@@ -28,7 +28,7 @@ rules:
   P-07:
     title: Untrusted content
     check: code
-    description: After untrusted content is encountered, writes in that thread require at least an approver regardless of amount.
+    description: After untrusted content is encountered, writes in that thread require at least an approver regardless of amount. The write-low handoff tool remains available under P-01 and P-12.
   P-08:
     title: Late fees
     check: code
