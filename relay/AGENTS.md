@@ -234,25 +234,38 @@ or source. Known traps:
 
 ## 12. Commands
 
+Available after Phase 0, from either Git's root or `relay/`:
+
 ```
-make setup        # install Python and JS deps, pre-commit hooks
-make up           # start Postgres, Redis (and Langfuse with PROFILE=observability)
+make setup        # install locked Python deps and pre-commit hooks; create .env if absent
+make up           # start Postgres and Redis; wait until healthy
+make down         # stop local services, preserving Postgres data
+make check        # ruff + mypy --strict + pytest (fast suite)
+```
+
+Planned targets, introduced only when their phase needs them:
+
+```
 make migrate      # apply Alembic migrations
 make seed         # load deterministic demo data
 make dev          # API + worker + MCP servers with reload
 make web          # frontend dev server
-make check        # ruff + mypy + pytest (fast suite)
 make test-all     # includes integration and concurrency tests
 make eval         # run evals: CONFIG=full TRIALS=4 TASKS=all
 make attack       # run the prompt-injection suite
 make loadtest     # 100 virtual users against FakeLLM
 ```
 
-Create these targets as the phases need them; keep this list accurate.
+JavaScript dependencies arrive in Phase 12. The optional Langfuse Compose profile
+is deferred to Phase 4 (ADR-0004). Keep this list accurate as phases add commands.
 
 ---
 
 ## 13. Repo map
+
+The project paths below are relative to `relay/`. Git's root is its parent,
+`TwoPhase/`; `.github/workflows/`, `.pre-commit-config.yaml`, `.gitignore` and a
+forwarding `Makefile` live there (ADR-0003).
 
 ```
 AGENTS.md, CLAUDE.md     instructions for coding agents

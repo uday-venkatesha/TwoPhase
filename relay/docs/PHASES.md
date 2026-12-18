@@ -46,6 +46,10 @@ aren't repeated below.
 - GitHub Actions: `make check` on every push and PR.
 - `learn/README.md` index, `learn/glossary.md`, `docs/PROGRESS.md` filled in.
 
+**Approved Phase 0 scope choice:** defer the optional self-hosted Langfuse profile
+to Phase 4; default infrastructure is Postgres and Redis. See
+[ADR-0004](decisions/0004-defer-local-langfuse.md).
+
 **Acceptance**
 - `make setup && make up && make check` passes on a clean clone.
 - `docker compose ps` shows Postgres and Redis healthy.
@@ -149,6 +153,7 @@ tool schema is, why tools live in a separate process.
 - Postgres checkpointer; conversations survive a restart.
 - `relay chat --as cus_alice` CLI for talking to it.
 - Langfuse tracing for every node, model call and tool call.
+- Add the optional self-hosted `observability` Compose profile deferred from Phase 0.
 
 **Acceptance**
 - Alice's duplicate-charge conversation works end to end in the CLI with a real model.

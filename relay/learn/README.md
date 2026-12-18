@@ -12,7 +12,7 @@ older guide and add a "Changed in phase NN" note.
 
 | Phase | Guide | What you'll understand |
 |---|---|---|
-| 0 | `phase-00-foundations.md` | (written in Phase 0) |
+| 0 | [Foundations](phase-00-foundations.md) | Repositories, virtual environments, pinned tools, Docker, settings, redacted logs, tests and CI |
 
 Running list of terms: [`glossary.md`](glossary.md)
 

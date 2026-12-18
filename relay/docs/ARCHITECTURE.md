@@ -436,6 +436,11 @@ injection-proof.
 self-hosted Langfuse (`--profile observability`). API, worker and MCP servers run as
 separate processes (`make dev`), the way production would split them.
 
+Phase 0 implements Postgres and Redis only. Host connections use localhost ports
+55432 and 56379 by default; both are configurable in `.env`. The Langfuse profile
+arrives in Phase 4 ([ADR-0004](decisions/0004-defer-local-langfuse.md)); `make dev`
+is a later-phase command.
+
 ### Free public demo
 
 Checked December 2026. Limits change; recheck in Phase 15.
