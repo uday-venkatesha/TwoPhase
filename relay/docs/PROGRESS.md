@@ -13,7 +13,7 @@ read when starting a new session.
 
 | Phase | Status | PR | Learn guide | Notes |
 |---|---|---|---|---|
-| 0 Foundations | verified; awaiting review | pending | [Guide](../learn/phase-00-foundations.md) | 17 tests; clean-clone checks and live services pass |
+| 0 Foundations | verified; awaiting review | [#1](https://github.com/uday-venkatesha/TwoPhase/pull/1) | [Guide](../learn/phase-00-foundations.md) | 17 tests; clean-clone checks and live services pass |
 | 1 Data and policies | not started | | | |
 | 2 Domain services | not started | | | |
 | 3 MCP servers | not started | | | |
