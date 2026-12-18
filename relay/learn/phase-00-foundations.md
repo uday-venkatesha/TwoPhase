@@ -231,6 +231,7 @@ These errors occurred during this phase:
 | `CERTIFICATE_VERIFY_FAILED` | The old system Python could not validate HTTPS certificates. | Use managed Python; metadata checking used the system HTTP client without disabling TLS checks. |
 | `I001 Import block is un-sorted or un-formatted` only in hooks | The nested directory changed package classification. | The committed Ruff configuration explicitly identifies `relay` as first-party. |
 | `docs/ARCHITECTURE.md: File would be reformatted` | Ruff also discovered illustrative Markdown code. | Checks now explicitly target the Python code directories. |
+| GitGuardian: `Generic Password` | Compose's error text was misclassified. | Simplified the required-value expression throughout the phase commits. |
 
 ## New words
 

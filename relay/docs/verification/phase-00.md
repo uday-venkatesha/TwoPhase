@@ -1,7 +1,7 @@
 # Phase 0 verification
 
 Recorded on 2026-12-17 America/Los_Angeles (2026-12-18 UTC).
-Implementation tested: `d783c1f`; subsequent changes add documentation and simplify
+Original implementation tested: `d783c1f`; subsequent changes add documentation and simplify
 the Compose missing-password error expression without changing its validation.
 
 ## Environment
@@ -108,6 +108,11 @@ Relay format.............................................................Passed
 - GitGuardian flagged the custom error text in Compose's required-password
   interpolation as a generic password. Replaced it with `${POSTGRES_PASSWORD:?}`,
   preserving rejection of missing or empty passwords without a custom error string.
+  Because PR scans include every commit, the same correction was applied to the
+  phase's commit history. Comparing the rewritten branch to its local backup showed
+  identical final files. The linked CI run retains the original verification evidence.
+  `POSTGRES_PASSWORD= docker compose config --quiet` still exits 1 with
+  `required variable POSTGRES_PASSWORD is missing a value`.
 
 ## CI
 
