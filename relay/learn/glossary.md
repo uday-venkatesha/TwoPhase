@@ -9,10 +9,12 @@ Plain-language definitions, added as each phase introduces new terms. Alphabetic
 - **API**: a defined way for one program to request something from another.
 - **Asynchronous task**: work that can let another task run while it waits.
 - **Audit record**: a stored receipt identifying an operation and who performed it.
+- **Barrier**: a coordination point that lets concurrent test tasks start their requests together.
 - **Branch**: a separate line of Git history for preparing a change.
 - **CI (continuous integration)**: checks that run automatically when changes reach
   a shared repository.
 - **Commit**: a named snapshot of tracked files in Git history.
+- **Commit (database)**: finishing a transaction so all its changes become durable together.
 - **Commit hook**: a command Git runs automatically at a particular step, such as
   before accepting a commit; pre-commit manages our hooks.
 - **Compose**: Docker's tool for defining and running several services together.
@@ -24,15 +26,18 @@ Plain-language definitions, added as each phase introduces new terms. Alphabetic
 - **Correlation ID**: a label shared by log entries belonging to the same request,
   conversation or run.
 - **Database engine**: the SQLAlchemy object that manages connections to a database.
+- **Deadlock**: a cycle in which transactions each wait for a lock held by another.
 - **Dependency**: another software package that our project needs.
 - **Deterministic**: producing the same values from the same starting inputs.
 - **Digest**: a hash identifying exact content, such as a container image.
 - **Docker**: software for building and running containers.
+- **Domain service**: code that performs a business action and checks the facts that make it valid.
 - **Environment variable**: a named setting supplied to a program from outside its
   code; `.env` is a convenient local file containing such settings.
 - **Exception**: a reported failure that interrupts normal program execution.
 - **Fixture**: prepared data used for repeatable tests or demonstrations.
 - **Floating-point number**: a number represented with limited binary precision; many decimal fractions cannot be represented exactly.
+- **Flush**: sending pending database changes without committing their transaction.
 - **Foreign key**: a constraint requiring a reference to match an existing row in another table.
 - **Git**: the version-control tool that records file changes and their history.
 - **GitHub Actions**: GitHub's service for automatically running workflows such as CI.
@@ -41,10 +46,13 @@ Plain-language definitions, added as each phase introduces new terms. Alphabetic
 - **Health check**: a probe that checks whether a service responds as expected.
 - **Human in the loop**: a design where a person must approve certain actions before
   they happen.
+- **Idempotency key**: a stable label for one request, used to return its original result on retries.
 - **Idempotent**: doing something twice has the same effect as doing it once, like
   pressing a lift button that's already lit.
 - **Image**: the packaged filesystem and configuration used to start a container.
+- **Immutable snapshot**: a returned copy of values that ordinary callers cannot modify.
 - **Integer**: a whole number without a fractional part; money here uses whole cents.
+- **Isolation level**: the database rule for which concurrent changes a transaction can observe.
 - **JSON**: a text format for structured values such as objects, lists and numbers.
 - **Linter**: a tool that looks for code mistakes and style problems; this project
   uses Ruff, which also formats code.
@@ -56,6 +64,7 @@ Plain-language definitions, added as each phase introduces new terms. Alphabetic
   the way USB is a standard way to connect devices.
 - **Migration**: a recorded change to a database's structure, applied in order.
 - **mypy**: the tool that checks Python type annotations without running the program.
+- **Operation receipt**: a durable row binding a retry key to the exact request and original response.
 - **ORM (object-relational mapper)**: a library that maps program objects to database rows; Relay uses SQLAlchemy.
 - **Package**: a group of Python modules; `__init__.py` marks an ordinary package.
 - **pgvector**: a PostgreSQL extension for storing and searching numeric vectors.
@@ -72,12 +81,16 @@ Plain-language definitions, added as each phase introduces new terms. Alphabetic
 - **Pydantic**: a Python library for validating typed data; pydantic-settings reads
   settings from environment variables and files.
 - **pytest**: the tool that runs our Python tests; pytest-asyncio supports async tests.
+- **Race condition**: a bug where overlapping operations produce a wrong result because their steps interleave.
+- **READ COMMITTED**: an isolation level where each statement sees changes committed before the statement begins.
 - **Redaction**: removing sensitive values before displaying or storing text.
 - **Redis**: an in-memory data service planned for short-lived coordination data.
 - **Release candidate**: a preview version intended for final testing before a stable release.
 - **Repository (data access)**: a helper that reads and stages records for a required sandbox; different from a Git repository.
 - **Repository (repo)**: a project directory whose changes are tracked by Git.
+- **Rollback**: discarding all changes from a failed or cancelled transaction.
 - **Row**: one record in a database table.
+- **Row lock**: a database mechanism that makes conflicting operations on a row wait for one another.
 - **Row-level security**: database permissions that restrict which rows a connection may access; not implemented in Phase 1.
 - **Sandbox**: one independent practice dataset belonging to a visitor or test.
 - **Savepoint**: a marker inside a transaction that permits an inner rollback without ending the outer transaction.

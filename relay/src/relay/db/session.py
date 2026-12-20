@@ -18,6 +18,7 @@ def create_engine(settings: Settings) -> AsyncEngine:
         url,
         pool_pre_ping=True,
         hide_parameters=True,
+        isolation_level="READ COMMITTED",
         connect_args={"options": "-c timezone=UTC", "connect_timeout": 10},
     )
 

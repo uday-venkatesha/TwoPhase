@@ -11,7 +11,7 @@ human, or are refused.
 
 See [`docs/PROGRESS.md`](docs/PROGRESS.md).
 
-## Run the local data layer
+## Run the local services and tests
 
 Install [uv 0.14.0](https://docs.astral.sh/uv/getting-started/installation/),
 Git, Make and Docker with Compose, and start Docker. `uv` installs the pinned
@@ -36,6 +36,9 @@ services and keeps the Postgres volume. There is no running agent or UI yet.
 See the [Phase 0 guide](learn/phase-00-foundations.md) for explanations,
 troubleshooting and service checks. The [Phase 1 guide](learn/phase-01-data-and-policies.md)
 explains the 50-customer template, isolated copies and validated rules.
+The [Phase 2 guide](learn/phase-02-domain-services.md) explains the internal business
+services and concurrency checks. Run `make migrate` after pulling to add durable
+operation receipts; `make test-all` includes the independent-connection race tests.
 
 ## For coding agents
 

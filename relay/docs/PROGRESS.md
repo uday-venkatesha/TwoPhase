@@ -5,17 +5,17 @@ read when starting a new session.
 
 ## Current status
 
-- **Current phase:** 1 — Data and policies (implemented and verified; awaiting PR review)
-- **Last merged phase:** 0 — Foundations, PR #1
-- **Next step:** review Phase 1; merge and start Phase 2 when Uday says to continue.
+- **Current phase:** 2 — Domain services (implemented and verified; awaiting PR review)
+- **Last merged phase:** 1 — Data and policies, PR #2
+- **Next step:** review Phase 2; merge and start Phase 3 when Uday says to continue.
 
 ## Phase log
 
 | Phase | Status | PR | Learn guide | Notes |
 |---|---|---|---|---|
 | 0 Foundations | merged | [#1](https://github.com/uday-venkatesha/TwoPhase/pull/1) | [Guide](../learn/phase-00-foundations.md) | 17 tests at phase completion; clean clone and live services passed |
-| 1 Data and policies | verified; awaiting review | [#2](https://github.com/uday-venkatesha/TwoPhase/pull/2) | [Guide](../learn/phase-01-data-and-policies.md) | 54 tests; repeated migration/seed and clean Postgres setup pass |
-| 2 Domain services | not started | | | |
+| 1 Data and policies | merged | [#2](https://github.com/uday-venkatesha/TwoPhase/pull/2) | [Guide](../learn/phase-01-data-and-policies.md) | 54 tests at phase completion; repeated migration/seed and clean setup passed |
+| 2 Domain services | verified; awaiting review | [#3](https://github.com/uday-venkatesha/TwoPhase/pull/3) | [Guide](../learn/phase-02-domain-services.md) | 124 tests; seven concurrency scenarios; fresh setup and migration round trip pass |
 | 3 MCP servers | not started | | | |
 | 4 Naive agent | not started | | | |
 | 5 Eval harness | not started | | | |
@@ -55,6 +55,8 @@ Link ADRs in `docs/decisions/`.
   composite keys, explicit transactions, fixed scenario time and independent copies.
 - [ADR-0006: Policy contract](decisions/0006-policy-contract.md):
   strict configuration, handoff exceptions and calendar-month fee limits.
+- [ADR-0007: Transactional domain services](decisions/0007-transactional-domain-services.md):
+  customer locks, durable request/response receipts, atomic audits and financial checks.
 
 ## Phase 0 delivered
 
@@ -92,16 +94,46 @@ for implementation commit `d783c1f`; the PR checks also verify subsequent docume
   no schema drift. [Linux CI passed](https://github.com/uday-venkatesha/TwoPhase/actions/runs/50242323024)
   for implementation commit `64fbabb`; see [saved output](verification/phase-01.md).
 
+## Phase 2 delivered
+
+- Internal async services for customer/charge reads, duplicate refunds, fee
+  reversals, card changes, dispute opening and handoff tickets.
+- Migration `0002` adds `operation_receipts`, bringing the schema to twelve
+  application tables. Every write binds a scoped key to its request and original
+  response, and commits one action audit in the same transaction. Changed requests
+  under an existing key fail; failures roll back the receipt too.
+- Customer-scoped row locks with explicit READ COMMITTED isolation prevent
+  over-refunds, concurrent fee-limit violations and refund/dispute races. Database
+  statements and lock waits have timeouts. Every action uses the fixed scenario clock.
+- Domain checks reject foreign targets, pending/nonduplicate/over-limit refunds,
+  invalid dispute ages, prior refunds, repeated or oversized fee reversals, and
+  fraud unlocks without the future durable approval mechanism. Template writes fail.
+- 124 tests pass: 69 unit, 48 integration and 7 concurrency. Twenty simultaneous
+  same-key refunds produce one refund and identical results; competing over-limit
+  refunds produce one success and one rejection. Every successful service action
+  has one audit, and failure after SQL flush rolls back the whole transaction.
+- Fresh-checkout setup, both migrations, seed, checks, full tests, hooks, schema
+  comparison and a `0002 → 0001 → 0002` round trip passed on a separate database.
+  [Implementation CI passed](https://github.com/uday-venkatesha/TwoPhase/actions/runs/50582155650)
+  for `dc333df`; [saved evidence](verification/phase-02.md) includes the actual output.
+- No dependency versions changed. `make test-all` now also discovers the concurrency suite.
+
 ## Known gaps and limitations
 
-- Services and monetary concurrency guarantees arrive in Phase 2. Valid policies
-  are configuration, not an implemented policy gate. Current audit events cover
-  administrative provisioning; per-action auditing arrives with services.
+- Services are trusted internal primitives, not public or model-facing endpoints.
+  Context validation checks persona relationships but does not authenticate tokens.
+  Run lookups, structured confirmation, approval thresholds and untrusted-content
+  review still require the planned policy gate and approval phases.
+- Fraud unlocks always return `supervisor_required` until durable approvals exist;
+  there is no boolean override. Communication judging and automatic handoff after
+  a refusal belong to later orchestration. The ticket service itself works now.
+- Retry receipts have no retention policy yet. Imported fixture actions have their
+  business keys but no operation receipts; reusing those keys fails safely.
 - Repository scoping is not row-level security. Raw database/session access is
-  privileged. Template immutability is an administrative convention; repeated
-  seeding does not repair manually changed templates.
-- Future demo services must use `sandboxes.as_of` for fixture eligibility, while
-  lifecycle expiry uses actual UTC time. Expired-sandbox cleanup is not built yet.
+  privileged. Services reject template writes, but direct administrative changes
+  remain possible; repeated seeding does not repair manually changed templates.
+- Demo services use `sandboxes.as_of` for eligibility and action times; lifecycle
+  expiry uses actual UTC time. Expired-sandbox cleanup is not built yet.
 - Conversations, attachments, confirmations, runs, approvals, jobs, checkpoints
   and search chunks arrive with their owning features.
 - There is no working agent, API, UI, model client or tracing integration yet.
