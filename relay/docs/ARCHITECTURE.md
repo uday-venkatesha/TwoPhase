@@ -360,6 +360,12 @@ policy would have allowed automatically).
 
 ## 9. Data model
 
+The table below is the full target. Phase 1 implements `sandboxes`, `users`,
+`customers`, `cards`, `charges`, `refunds`, `fees`, `fee_reversals`, `disputes`,
+`tickets` and `audit_log`. Conversation, attachment, confirmation, runtime and
+search tables arrive with their owning features. `vector` is enabled now, but
+there are no search chunks yet.
+
 | Table | Notes |
 |---|---|
 | `sandboxes` | One per demo visitor; expires after 24 h |
@@ -381,6 +387,18 @@ policy would have allowed automatically).
 
 Every business table has `sandbox_id`, and every query filters on it. A repository
 base class enforces this so it can't be forgotten.
+
+Phase 1 uses `(sandbox_id, id)` composite primary keys and scoped foreign keys.
+References also include `customer_id` where needed to prevent attaching a charge,
+refund or dispute to the wrong customer. Repository construction requires an
+explicit sandbox; this is application-level scoping, not PostgreSQL row-level
+security. Administrative seed/clone functions access sandbox metadata directly
+and require an explicit transaction. See [ADR-0005](decisions/0005-scoped-data-and-fixtures.md).
+
+The deterministic template uses scenario time `2026-12-01T12:00:00Z`, saved in
+`sandboxes.as_of`. Clones preserve scenario dates and get separate real creation
+and expiry times. Future demo services must use the scenario clock for eligibility
+checks so the fixture cases do not age out. Expiry cleanup is not implemented yet.
 
 ---
 

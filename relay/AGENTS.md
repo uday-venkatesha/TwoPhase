@@ -173,8 +173,8 @@ These protect real money in a real product. Never weaken them, even to make a te
 - Layering: routes call services; services call repositories; nothing in a route
   handler contains business logic. The policy gate is pure functions over plain data,
   so it can be tested without a database or a model.
-- IDs are prefixed strings: `cus_`, `ch_`, `rf_`, `fee_`, `dsp_`, `thr_`, `run_`,
-  `apr_`, `job_`, `sbx_`.
+- IDs are prefixed strings: `cus_`, `card_`, `usr_`, `ch_`, `rf_`, `fee_`, `fr_`,
+  `dsp_`, `tkt_`, `aud_`, `thr_`, `run_`, `apr_`, `job_`, `sbx_`.
 - Every module and public function has a docstring. Comments explain *why*, not *what*.
 - Structured JSON logs via `structlog`, with `request_id`, `thread_id` and `run_id` on
   every line. No `print`.
@@ -234,29 +234,30 @@ or source. Known traps:
 
 ## 12. Commands
 
-Available after Phase 0, from either Git's root or `relay/`:
+Available after Phase 1, from either Git's root or `relay/`:
 
 ```
 make setup        # install locked Python deps and pre-commit hooks; create .env if absent
 make up           # start Postgres and Redis; wait until healthy
 make down         # stop local services, preserving Postgres data
 make check        # ruff + mypy --strict + pytest (fast suite)
+make migrate      # apply Alembic migrations to the configured Postgres database
+make seed         # create the deterministic template; safe to repeat
+make test-all     # unit + real-Postgres integration tests (run migrate first)
 ```
 
 Planned targets, introduced only when their phase needs them:
 
 ```
-make migrate      # apply Alembic migrations
-make seed         # load deterministic demo data
 make dev          # API + worker + MCP servers with reload
 make web          # frontend dev server
-make test-all     # includes integration and concurrency tests
 make eval         # run evals: CONFIG=full TRIALS=4 TASKS=all
 make attack       # run the prompt-injection suite
 make loadtest     # 100 virtual users against FakeLLM
 ```
 
-JavaScript dependencies arrive in Phase 12. The optional Langfuse Compose profile
+Concurrency tests join test-all in Phase 2. JavaScript dependencies arrive in Phase 12.
+The optional Langfuse Compose profile
 is deferred to Phase 4 (ADR-0004). Keep this list accurate as phases add commands.
 
 ---

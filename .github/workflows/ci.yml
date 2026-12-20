@@ -1,4 +1,4 @@
-name: Phase 0 checks
+name: Relay checks
 
 on:
   push:
@@ -35,6 +35,15 @@ jobs:
         run: |
           docker compose ps
           sh scripts/check_services.sh
+      - name: Migrate and seed twice
+        run: |
+          make migrate
+          make seed
+          make migrate
+          make seed
+          uv run --locked alembic check
+      - name: Test against Postgres
+        run: make test-all
       - name: Show service logs on failure
         if: failure()
         run: docker compose logs --no-color --tail=60

@@ -9,8 +9,12 @@ description = "A customer-support agent whose proposed actions are governed by c
 readme = "README.md"
 requires-python = ">=3.12,<3.13"
 dependencies = [
+    "alembic==1.20.1",
+    "psycopg[binary]==3.3.10",
     "pydantic==2.14.4",
     "pydantic-settings==2.16.4",
+    "PyYAML==6.0.5",
+    "SQLAlchemy[asyncio]==2.1.10",
     "structlog==26.1.0",
 ]
 
@@ -21,6 +25,7 @@ dev = [
     "pytest==9.2.0",
     "pytest-asyncio==1.5.0",
     "ruff==0.17.8",
+    "types-PyYAML==6.0.12.20261217",
 ]
 
 [tool.uv]
@@ -42,11 +47,13 @@ convention = "pep257"
 [tool.ruff.lint.isort]
 # Hooks run at Git's root, while make check runs inside relay/.
 known-first-party = ["relay"]
+known-third-party = ["alembic"]
 
 [tool.mypy]
 python_version = "3.12"
 strict = true
 files = ["src"]
+plugins = ["pydantic.mypy"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests/unit"]
@@ -54,3 +61,4 @@ addopts = "-ra --strict-config --strict-markers"
 asyncio_mode = "strict"
 asyncio_default_fixture_loop_scope = "function"
 filterwarnings = ["error"]
+markers = ["integration: requires the migrated real Postgres database"]

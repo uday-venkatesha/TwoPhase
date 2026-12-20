@@ -27,7 +27,7 @@ the stable Python named in `.python-version`.
 Docker provides separate service environments called **containers**. Picture
 labelled lunchboxes: each holds the software it needs. An **image** is the recipe
 for a lunchbox; a **digest** identifies its exact contents. Compose starts related
-containers together. Our two services are Postgres, the future durable database,
+containers together. Our two services are Postgres, the durable database,
 and Redis, the future home of short-lived coordination data.
 
 A linter is a spelling checker for code. Ruff checks common mistakes and formatting;
@@ -50,7 +50,7 @@ flowchart LR
 
 The arrows through the future API are the intended connection, not a running
 application. Empty packages reserve places for later phases. No model provider,
-payment action, application table or frontend runs yet. Local Langfuse tracing is
+payment action or frontend runs yet. Local Langfuse tracing is
 deferred to Phase 4; [ADR-0004](../docs/decisions/0004-defer-local-langfuse.md)
 explains why.
 
@@ -58,7 +58,7 @@ explains why.
 
 Paths below start inside `relay/` unless marked `../` for Git’s root. Empty
 `__init__.py` files make Python packages; `.gitkeep` files keep empty directories
-in Git. Each package currently contains only its description unless listed separately.
+in Git. The table records files introduced in Phase 0.
 
 | File | What it does |
 |---|---|
@@ -171,7 +171,7 @@ make up  # Start the databases and wait for health checks.
 make check  # Run lint, formatting, strict types and tests.
 ```
 
-Actual clean-clone output, trimmed; durations vary:
+Historical Phase 0 output, trimmed; current counts appear in the Phase 1 guide:
 
 ```text
 Using CPython 3.12.16
@@ -200,8 +200,8 @@ Redis 7.4.12: PONG
 ```
 
 **pgvector** is an installed database extension for later similarity search; it is
-available but not enabled yet. Phase 1 enables it through a migration, a recorded
-database change. A **volume** keeps Postgres files after its container stops.
+enabled by the Phase 1 migration, a recorded database change. A **volume** keeps
+Postgres files after its container stops.
 Redis intentionally has no persistence because it will hold transient coordination.
 
 This runnable logging example uses only fake sensitive values:
@@ -241,9 +241,8 @@ The [glossary](glossary.md) includes every term introduced here, including UTC
 
 ## How this connects
 
-This is the first runnable phase. Phase 1 adds database tables, migrations, fixed
-demo data and validated policies on top of these foundations. It starts only after
-the Phase 0 PR is merged and Uday authorizes the next phase.
+**Changed in phase 01:** [Data and policies](phase-01-data-and-policies.md) adds
+tables, fixtures, validated rules and more checks. Phase 0 is merged.
 
 ## Check yourself
 
