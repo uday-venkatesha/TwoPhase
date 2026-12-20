@@ -144,6 +144,7 @@ make up  # Start local Postgres and Redis.
 make migrate  # Apply the receipt-table migration.
 make seed  # Ensure the deterministic template exists.
 make check  # Run lint, format, types and fast tests.
+make search-setup  # Added in Phase 3: prepare the local handbook search.
 make test-all  # Include database and concurrent-transaction tests.
 ```
 
@@ -190,8 +191,8 @@ modify; it stays separate from the mutable database record.
 
 Phase 1 supplied data and a rulebook. Phase 2 applies business checks atomically.
 Fraud unlocks remain blocked until recorded supervisor approval exists; no boolean
-argument bypasses that restriction. Phase 3 will wrap these internal services in
-private MCP tools. There is still no public API, agent, UI or approval workflow.
+argument bypasses that restriction. **Changed in phase 03:** private MCP tools now
+wrap these services. There is still no public API, agent, product UI or approval workflow.
 
 ## Check yourself
 

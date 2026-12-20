@@ -5,9 +5,9 @@ read when starting a new session.
 
 ## Current status
 
-- **Current phase:** 2 — Domain services (implemented and verified; awaiting PR review)
-- **Last merged phase:** 1 — Data and policies, PR #2
-- **Next step:** review Phase 2; merge and start Phase 3 when Uday says to continue.
+- **Current phase:** 3 — MCP servers (implementation verified; Inspector screenshot blocked)
+- **Last merged phase:** 2 — Domain services, PR #3
+- **Next step:** finish the Inspector screenshot and Phase 3 review; do not start Phase 4 yet.
 
 ## Phase log
 
@@ -15,8 +15,8 @@ read when starting a new session.
 |---|---|---|---|---|
 | 0 Foundations | merged | [#1](https://github.com/uday-venkatesha/TwoPhase/pull/1) | [Guide](../learn/phase-00-foundations.md) | 17 tests at phase completion; clean clone and live services passed |
 | 1 Data and policies | merged | [#2](https://github.com/uday-venkatesha/TwoPhase/pull/2) | [Guide](../learn/phase-01-data-and-policies.md) | 54 tests at phase completion; repeated migration/seed and clean setup passed |
-| 2 Domain services | verified; awaiting review | [#3](https://github.com/uday-venkatesha/TwoPhase/pull/3) | [Guide](../learn/phase-02-domain-services.md) | 124 tests; seven concurrency scenarios; fresh setup and migration round trip pass |
-| 3 MCP servers | not started | | | |
+| 2 Domain services | merged | [#3](https://github.com/uday-venkatesha/TwoPhase/pull/3) | [Guide](../learn/phase-02-domain-services.md) | 124 tests at completion; seven concurrency scenarios; fresh setup and migration round trip pass |
+| 3 MCP servers | implementation verified; screenshot blocked | draft PR pending | [Guide](../learn/phase-03-mcp-servers.md) | 158 tests; all fifteen tools over HTTP; Inspector CLI passes; visual acceptance remains open |
 | 4 Naive agent | not started | | | |
 | 5 Eval harness | not started | | | |
 | 6 Policy gate | not started | | | |
@@ -57,6 +57,10 @@ Link ADRs in `docs/decisions/`.
   strict configuration, handoff exceptions and calendar-month fee limits.
 - [ADR-0007: Transactional domain services](decisions/0007-transactional-domain-services.md):
   customer locks, durable request/response receipts, atomic audits and financial checks.
+- [ADR-0008: Private MCP contracts](decisions/0008-private-mcp-contracts.md):
+  stateless HTTP, strict input/output schemas and service authentication before parsing.
+- [ADR-0009: Local hybrid search](decisions/0009-local-hybrid-policy-search.md):
+  pinned MiniLM, reviewed corpus scope, full-text/vector retrieval and rank fusion.
 
 ## Phase 0 delivered
 
@@ -120,8 +124,13 @@ for implementation commit `d783c1f`; the PR checks also verify subsequent docume
 
 ## Known gaps and limitations
 
-- Services are trusted internal primitives, not public or model-facing endpoints.
-  Context validation checks persona relationships but does not authenticate tokens.
+- The required Phase 3 Inspector UI screenshot is missing. Browser discovery returned
+  `No browser is available` and an empty browser list. Automatic approval review rejected
+  a separate Playwright/Chrome capture with a local Inspector credential. The PR remains
+  draft; CLI verification is saved but does not replace the screenshot requirement.
+- MCP servers authenticate an internal service token. They are private primitives,
+  not public customer endpoints. Context validation checks persona relationships;
+  the trusted caller supplies identity arguments, with model-side hiding due in Phase 4.
   Run lookups, structured confirmation, approval thresholds and untrusted-content
   review still require the planned policy gate and approval phases.
 - Fraud unlocks always return `supervisor_required` until durable approvals exist;
@@ -134,8 +143,8 @@ for implementation commit `d783c1f`; the PR checks also verify subsequent docume
   remain possible; repeated seeding does not repair manually changed templates.
 - Demo services use `sandboxes.as_of` for eligibility and action times; lifecycle
   expiry uses actual UTC time. Expired-sandbox cleanup is not built yet.
-- Conversations, attachments, confirmations, runs, approvals, jobs, checkpoints
-  and search chunks arrive with their owning features.
+- Conversations, attachments, confirmations, runs, approvals, jobs and checkpoints
+  arrive with their owning features. Shared reviewed search chunks exist now.
 - There is no working agent, API, UI, model client or tracing integration yet.
 - Redaction covers configured secret values, sensitive field names, connection
   credentials, bearer/API-key patterns and card-like numbers. It is not a complete
@@ -143,3 +152,28 @@ for implementation commit `d783c1f`; the PR checks also verify subsequent docume
 - Local `.env.example` credentials and loopback services are development defaults.
 - Optional self-hosted Langfuse is deferred to Phase 4. No eval or load-test numbers
   have been measured; the results table intentionally remains empty.
+
+## Phase 3 implementation verified
+
+- Three private loopback MCP servers expose all fifteen reviewed tools with strict
+  Pydantic inputs, descriptions and typed structured outputs. All HTTP entries require
+  the service token; missing, wrong and duplicate credentials fail before dispatch.
+- Protocol contract tests use real HTTP sockets and the official stateless client.
+  They check every tool, schema publication, invalid money and identity, Host/Origin
+  rejection, the 64 KiB body cap, and refund replay from a new client. One refund and
+  one audit persist across repeated calls. No session ID or initialize handshake occurs.
+- Migration 0003 adds `policy_chunks`, generated full-text search and a GIN index.
+  Pinned local 384-dimensional MiniLM embeddings combine with lexical ranking through
+  Reciprocal Rank Fusion. Five reviewed passages live in an administrative scope;
+  tests exclude visitor text, reject stale revisions and preserve failed rebuilds.
+- `make setup` generates local credentials once. `make search-setup` downloads the
+  pinned model and indexes it; `make mcp SERVER=...` and `make inspector` run local tools.
+  Inspector has its own Node/npm lock and private, ignored configuration.
+- Verified 99 unit, 51 integration and 8 concurrency/HTTP tests: **158 total**.
+  Ruff, strict mypy on 47 source files, hooks and Alembic drift checks pass.
+  A clean clone with a fresh environment, model cache and empty database passes all
+  tests and a `0003 → 0002 → 0003` migration round trip. Temporary containers were stopped.
+- [Implementation CI passed](https://github.com/uday-venkatesha/TwoPhase/actions/runs/50684746126)
+  for `6a2cd9d`. [Saved verification](verification/phase-03.md) records actual output,
+  version pins and the remaining visual-acceptance blocker. Inspector CLI strict schema
+  discovery succeeds for all servers and real search returns `late-fees.md` first.

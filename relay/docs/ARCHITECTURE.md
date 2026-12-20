@@ -363,9 +363,9 @@ policy would have allowed automatically).
 The table below is the full target. Phase 1 implements `sandboxes`, `users`,
 `customers`, `cards`, `charges`, `refunds`, `fees`, `fee_reversals`, `disputes`,
 `tickets` and `audit_log`. Conversation, attachment, confirmation, runtime and
-search tables arrive with their owning features. `vector` is enabled now, but
-there are no search chunks yet. Phase 2 adds `operation_receipts` for durable
-service replay; twelve application tables now exist.
+tables arrive with their owning features. Phase 2 adds `operation_receipts` for durable
+service replay; Phase 3 adds `policy_chunks` with 384-dimensional embeddings and a
+generated full-text search column. Thirteen application tables now exist.
 
 | Table | Notes |
 |---|---|
@@ -407,7 +407,23 @@ financial facts, and commit the business change, operation receipt and one audit
 event together. Identical retries return the stored response; changed requests
 under the same key fail. The engine uses `READ COMMITTED`; service queries have
 bounded statement and lock waits. See [ADR-0007](decisions/0007-transactional-domain-services.md).
-No model-facing tool, policy gate or human approval flow is implemented yet.
+Phase 3 exposes fifteen internal tools through three MCP SDK 2.4.0 servers on
+loopback ports 8801–8803. Streamable HTTP uses the stateless 2026-07-28 protocol.
+Every HTTP entry requires the internal bearer token before protocol parsing.
+Strict Pydantic inputs reject coercion and unknown fields; output schemas are
+published and validated. Body size is capped at 64 KiB and Host/Origin checks
+restrict browser access. These controls authenticate the calling service, not a
+customer. Identity arguments still come from trusted application code; Phase 4
+must hide them from model-visible schemas. No policy gate or approval flow exists.
+
+Search reads only `sbx_policy_handbook_v1`, a reserved administrative sandbox.
+Visitor copies never contain handbook chunks. Local MiniLM embeddings use an
+immutable reviewed model revision; weights are downloaded explicitly during setup.
+Full-text matches and exact vector cosine ranking each return up to twenty chunks;
+Reciprocal Rank Fusion combines positions with constant 60 and returns five passages.
+Reindexing replaces the corpus and records an administrative audit atomically.
+See [ADR-0008](decisions/0008-private-mcp-contracts.md) and
+[ADR-0009](decisions/0009-local-hybrid-policy-search.md).
 
 ---
 

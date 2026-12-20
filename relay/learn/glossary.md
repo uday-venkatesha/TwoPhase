@@ -115,3 +115,28 @@ Plain-language definitions, added as each phase introduces new terms. Alphabetic
 - **Virtual environment**: a project-specific Python environment with its own packages.
 - **Volume**: Docker-managed storage that can survive a container being removed.
 - **YAML**: a readable text format for named values, mappings and lists.
+
+## Added in Phase 3
+
+- **ASGI**: the interface between asynchronous Python web applications and HTTP servers such as Uvicorn.
+- **Bearer token**: a secret credential that grants access to the program presenting it.
+- **Client**: a program that sends a request to another program for work or information.
+- **Cosine distance**: a comparison of vector directions used to rank text similarity.
+- **CPU inference**: running a trained model on the computer's general-purpose processor.
+- **Embedding**: a numerical vector representing features of text for similarity comparisons.
+- **Full-text search**: database search that matches processed words rather than only exact character substrings.
+- **GIN index**: a PostgreSQL index that maps contained values, such as search words, to matching rows.
+- **HTTP**: a protocol for sending requests and responses between programs over a network.
+- **MCP Inspector**: a developer application for discovering, examining and calling MCP tools.
+- **Model snapshot**: an immutable repository revision identifying the model files selected for installation.
+- **npm**: the package manager installing Inspector's locked JavaScript dependencies.
+- **ONNX**: a portable format for trained model computations, run here with ONNX Runtime.
+- **pgvector**: the PostgreSQL extension and Python adapter used to store and compare numerical vectors.
+- **Process**: an independently running program with its own memory and lifecycle.
+- **Protocol**: agreed rules and message formats that let programs communicate.
+- **Reciprocal Rank Fusion (RRF)**: combining ranked lists by adding a contribution based on each item's position.
+- **Server**: a program that receives requests and provides a service to clients.
+- **Stateless transport**: communication that does not require a server-side conversational session between requests.
+- **Streamable HTTP**: MCP's HTTP transport for request/response messages and optional streamed server events.
+- **tsvector**: PostgreSQL's processed representation of text for full-text search.
+- **Vector**: an ordered list of numbers; our text embeddings contain 384 values.

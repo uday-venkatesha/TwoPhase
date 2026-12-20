@@ -151,6 +151,8 @@ Cloning an existing target fails instead of silently sharing somebody's copy.
 
 ## Try it yourself
 
+**Changed in phase 03:** run `make search-setup` after migration and seed before the full test suite; search now needs its pinned local model and index.
+
 From Git's root, with Docker running:
 
 ```sh
@@ -162,7 +164,7 @@ make check  # Run lint, formatting, strict types and fast tests.
 make test-all  # Include real Postgres tests.
 ```
 
-Historical Phase 1 output, trimmed; current counts are in the Phase 2 guide:
+Historical Phase 1 output; current counts are in the Phase 3 guide:
 
 ```text
 All checks passed!
