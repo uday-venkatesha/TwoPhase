@@ -4,6 +4,7 @@ import asyncio
 
 from alembic import context
 from alembic.autogenerate.api import AutogenContext
+from pgvector.sqlalchemy import Vector
 from sqlalchemy.engine import Connection
 
 from relay.config import Settings
@@ -21,6 +22,9 @@ def render_item(kind: str, item: object, autogen_context: AutogenContext) -> str
         return "sa.BigInteger()"
     if kind == "type" and isinstance(item, UTCDateTime):
         return "sa.DateTime(timezone=True)"
+    if kind == "type" and isinstance(item, Vector):
+        autogen_context.imports.add("from pgvector.sqlalchemy import Vector")
+        return f"Vector({item.dim})"
     return False
 
 

@@ -2,18 +2,21 @@
 
 from datetime import datetime
 
+from pgvector.sqlalchemy import Vector
 from sqlalchemy import (
     Boolean,
     CheckConstraint,
+    Computed,
     ForeignKey,
     ForeignKeyConstraint,
+    Index,
     MetaData,
     String,
     Text,
     UniqueConstraint,
     func,
 )
-from sqlalchemy.dialects.postgresql import JSONB
+from sqlalchemy.dialects.postgresql import JSONB, TSVECTOR
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column
 
 from relay.db.types import Cents, UTCDateTime
@@ -277,6 +280,28 @@ class OperationReceipt(SandboxRow):
     idempotency_key: Mapped[str] = mapped_column(String(200))
     request: Mapped[dict[str, object]] = mapped_column(JSONB)
     response: Mapped[dict[str, object]] = mapped_column(JSONB)
+
+
+class PolicyChunk(SandboxRow):
+    """Store only reviewed handbook text, with lexical and semantic search indexes."""
+
+    __tablename__ = "policy_chunks"
+    __table_args__ = (
+        CheckConstraint("id ~ '^pch_[a-z0-9_]+$'", name="id_prefix"),
+        UniqueConstraint("sandbox_id", "source", "position"),
+        Index("ix_policy_chunks_search_vector", "search_vector", postgresql_using="gin"),
+    )
+
+    source: Mapped[str] = mapped_column(String(160))
+    position: Mapped[int]
+    title: Mapped[str] = mapped_column(String(160))
+    content: Mapped[str] = mapped_column(Text)
+    model_revision: Mapped[str] = mapped_column(String(40))
+    embedding: Mapped[list[float]] = mapped_column(Vector(384))
+    search_vector: Mapped[str] = mapped_column(
+        TSVECTOR,
+        Computed("to_tsvector('english'::regconfig, title || ' ' || content)", persisted=True),
+    )
 
 
 # Dependency order is explicit: child rows never precede the records they reference.

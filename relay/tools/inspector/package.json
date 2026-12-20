@@ -1,0 +1,9 @@
+{
+  "name": "relay-mcp-inspector",
+  "private": true,
+  "version": "0.0.0",
+  "engines": { "node": "24.22.1" },
+  "packageManager": "npm@11.19.1",
+  "scripts": { "start": "mcp-inspector" },
+  "devDependencies": { "@modelcontextprotocol/inspector": "2.20.0" }
+}

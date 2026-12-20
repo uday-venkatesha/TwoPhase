@@ -118,6 +118,8 @@ def configure_logging(
     passed in sensitive_values, so their bare values are also removed from text.
     """
     secrets = list(sensitive_values)
+    if settings.internal_service_token is not None:
+        secrets.append(settings.internal_service_token.get_secret_value())
     for connection in (settings.database_url, settings.redis_url):
         raw = connection.get_secret_value()
         secrets.append(raw)
