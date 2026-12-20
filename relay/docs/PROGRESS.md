@@ -15,7 +15,7 @@ read when starting a new session.
 |---|---|---|---|---|
 | 0 Foundations | merged | [#1](https://github.com/uday-venkatesha/TwoPhase/pull/1) | [Guide](../learn/phase-00-foundations.md) | 17 tests at phase completion; clean clone and live services passed |
 | 1 Data and policies | merged | [#2](https://github.com/uday-venkatesha/TwoPhase/pull/2) | [Guide](../learn/phase-01-data-and-policies.md) | 54 tests at phase completion; repeated migration/seed and clean setup passed |
-| 2 Domain services | verified; awaiting review | pending | [Guide](../learn/phase-02-domain-services.md) | 124 tests; seven concurrency scenarios; fresh setup and migration round trip pass |
+| 2 Domain services | verified; awaiting review | [#3](https://github.com/uday-venkatesha/TwoPhase/pull/3) | [Guide](../learn/phase-02-domain-services.md) | 124 tests; seven concurrency scenarios; fresh setup and migration round trip pass |
 | 3 MCP servers | not started | | | |
 | 4 Naive agent | not started | | | |
 | 5 Eval harness | not started | | | |
