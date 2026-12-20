@@ -364,7 +364,8 @@ The table below is the full target. Phase 1 implements `sandboxes`, `users`,
 `customers`, `cards`, `charges`, `refunds`, `fees`, `fee_reversals`, `disputes`,
 `tickets` and `audit_log`. Conversation, attachment, confirmation, runtime and
 search tables arrive with their owning features. `vector` is enabled now, but
-there are no search chunks yet.
+there are no search chunks yet. Phase 2 adds `operation_receipts` for durable
+service replay; twelve application tables now exist.
 
 | Table | Notes |
 |---|---|
@@ -382,6 +383,7 @@ there are no search chunks yet.
 | `approvals` | Section 8 |
 | `jobs` | Queue: `kind`, `payload`, `lock_key`, `status`, `attempts`, `run_after`, `lease_expires_at` |
 | `audit_log` | Every gate decision, write, approval, with actor and rule IDs |
+| `operation_receipts` | Phase 2: scoped retry key, exact request and original response for every domain write |
 | `policy_chunks` | Handbook text for search (hybrid full-text + vector) |
 | LangGraph checkpoint tables | Created by the Postgres checkpointer |
 
@@ -397,8 +399,15 @@ and require an explicit transaction. See [ADR-0005](decisions/0005-scoped-data-a
 
 The deterministic template uses scenario time `2026-12-01T12:00:00Z`, saved in
 `sandboxes.as_of`. Clones preserve scenario dates and get separate real creation
-and expiry times. Future demo services must use the scenario clock for eligibility
-checks so the fixture cases do not age out. Expiry cleanup is not implemented yet.
+and expiry times. Domain services use the scenario clock for eligibility and action
+timestamps so the fixture cases do not age out. Expiry cleanup is not implemented yet.
+
+Phase 2 writes take a customer row lock before any foreign-key insert, recheck
+financial facts, and commit the business change, operation receipt and one audit
+event together. Identical retries return the stored response; changed requests
+under the same key fail. The engine uses `READ COMMITTED`; service queries have
+bounded statement and lock waits. See [ADR-0007](decisions/0007-transactional-domain-services.md).
+No model-facing tool, policy gate or human approval flow is implemented yet.
 
 ---
 

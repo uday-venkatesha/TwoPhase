@@ -50,7 +50,7 @@ flowchart LR
 
 The arrows through the future API are the intended connection, not a running
 application. Empty packages reserve places for later phases. No model provider,
-payment action or frontend runs yet. Local Langfuse tracing is
+model-facing payment tool or frontend runs yet. Local Langfuse tracing is
 deferred to Phase 4; [ADR-0004](../docs/decisions/0004-defer-local-langfuse.md)
 explains why.
 
@@ -243,6 +243,7 @@ The [glossary](glossary.md) includes every term introduced here, including UTC
 
 **Changed in phase 01:** [Data and policies](phase-01-data-and-policies.md) adds
 tables, fixtures, validated rules and more checks. Phase 0 is merged.
+**Changed in phase 02:** internal business services and concurrency tests now run.
 
 ## Check yourself
 

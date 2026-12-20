@@ -3,7 +3,7 @@
 These are the rules the agent must follow. Phase 1 converts them into the source
 of truth: [policies.yaml](../policies/policies.yaml) and
 [risk_table.yaml](../policies/risk_table.yaml). The loader validates both files;
-domain enforcement and the gate arrive in Phases 2 and 6. Customer-facing text
+Phase 2 enforces domain facts; the gate arrives in Phase 6. Customer-facing text
 lives in [the handbook](../policies/handbook/). See
 [ADR-0006](decisions/0006-policy-contract.md) for resolved draft ambiguities.
 
@@ -84,6 +84,13 @@ internal notes.
 ---
 
 ## Tool catalog and risk table
+
+Phase 2 supplies internal services for the business tools below. It enforces
+ownership, duplicate eligibility, refund ceilings, fee limits and dispute windows;
+it also persists handoffs. Refunds and disputes cannot both affect one charge.
+Fraud unlocks currently fail with `supervisor_required` until recorded approvals
+exist. Run lookups, confirmation, approval tiers and untrusted-content review are
+future gate responsibilities. See [ADR-0007](decisions/0007-transactional-domain-services.md).
 
 `customer_id` and `sandbox_id` are filled by the execute node from the authenticated
 state. They are never in the schema the model sees.

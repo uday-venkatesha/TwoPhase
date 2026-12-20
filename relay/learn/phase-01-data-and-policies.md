@@ -28,8 +28,8 @@ each contains the same pieces, but moving your piece does not move mine. The
 repository class is the clerk who opens only the requested set. Unlike a Git
 repository, this repository is a data-access helper. It requires a sandbox when
 constructed and adds that condition to every read. This is not a complete security
-system: direct database access is still privileged, and authenticated customer
-checks arrive later.
+system: direct database access is still privileged, and token authentication
+arrives later.
 
 Money uses whole cents: $12.34 becomes `1234`. Counting pennies avoids the rounding
 surprises of binary **floating-point** decimals. A database **constraint** rejects
@@ -38,7 +38,7 @@ Time must include a timezone and is normalized to UTC, our shared time reference
 
 A **migration** is a numbered renovation instruction for the database. Alembic
 records which instructions have run, so applying the first migration again does
-not build another set of tables. It creates eleven application tables and enables
+not build another set of tables. The Phase 1 migration creates eleven application tables and enables
 the vector extension for later search. New schema changes need new migrations.
 
 Our **fixture**, or prepared test dataset, is a repeatable rehearsal. A fixed random
@@ -49,7 +49,7 @@ December 1, 2026 at noon UTC. Clone expiry uses actual creation time instead.
 Finally, policy files are a written rulebook. **YAML** is a readable format for
 named values and lists. Pydantic checks its shape before returning typed objects.
 A typo cannot quietly choose a default. Validating this rulebook does not enforce
-refunds yet; services and the policy gate do that in later phases.
+refunds itself; Phase 2 services now check business facts, and the policy gate comes later.
 
 ## Where this fits
 
@@ -80,7 +80,7 @@ Paths start in `relay/`; `../` means Git's root. Grouped rows name every changed
 | `alembic/script.py.mako` | Define the template for future migration files. |
 | `alembic/versions/0001_create_sandbox_business_data.py` | Create tables, constraints and the vector extension. |
 | `src/relay/db/types.py` | Validate whole cents and timezone-aware timestamps. |
-| `src/relay/db/models.py` | Describe all eleven tables and their relationships. |
+| `src/relay/db/models.py` | Describe scoped tables and their relationships. |
 | `src/relay/db/session.py` | Create database connections and transaction sessions. |
 | `src/relay/db/repositories.py` | Require a sandbox on business reads and inserts. |
 | `src/relay/db/fixtures.py` | Generate reproducible fictional records. |
@@ -162,7 +162,7 @@ make check  # Run lint, formatting, strict types and fast tests.
 make test-all  # Include real Postgres tests.
 ```
 
-Actual output, trimmed; timing and timestamps vary:
+Historical Phase 1 output, trimmed; current counts are in the Phase 2 guide:
 
 ```text
 All checks passed!
@@ -201,8 +201,8 @@ customers in your demo database.
 ## How this connects
 
 Phase 0 supplied settings, logging and running services. Phase 1 gives them data
-and a checked rulebook. Phase 2 adds financial services, atomic audit records and
-concurrency tests that prove repeated requests cannot double-pay. There is still
+and a checked rulebook. **Changed in phase 02:** financial services, atomic audits, operation receipts
+and concurrency tests now exist; see [the guide](phase-02-domain-services.md). There is still
 no API, model, UI or enforced approval flow.
 
 ## Check yourself
