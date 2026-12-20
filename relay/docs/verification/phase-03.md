@@ -103,8 +103,9 @@ Node 24.22.1 was installed in the ignored local cache without replacing system N
 Its archive SHA-256 matched the official release manifest:
 `89c682593d76cd44233fa53b1563264e7de9cbb189cad169135c5b4fadfbc0a7`.
 Bundled npm is 11.19.1. `npm ci` installed 122 packages and reported zero audit
-findings at the time of installation. Subsequent setup uses `--ignore-scripts`;
-the published Inspector clients are already built.
+findings at the time of installation. The documented `npm ci --ignore-scripts` also
+succeeded: 122 packages installed, 123 audited, zero findings. The published
+Inspector clients are already built.
 
 Inspector 2.20.0's web server started on loopback. Its CLI successfully ran
 `tools/list --strict` against all three servers and `tools/call` for real handbook
