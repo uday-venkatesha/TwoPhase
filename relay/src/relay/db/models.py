@@ -260,6 +260,25 @@ class AuditLog(SandboxRow):
     details: Mapped[dict[str, object]] = mapped_column(JSONB)
 
 
+class OperationReceipt(SandboxRow):
+    """Keep each committed action's request and original response for durable replay."""
+
+    __tablename__ = "operation_receipts"
+    __table_args__ = (
+        ForeignKeyConstraint(
+            ["sandbox_id", "customer_id"], ["customers.sandbox_id", "customers.id"]
+        ),
+        UniqueConstraint("sandbox_id", "idempotency_key"),
+        CheckConstraint("id ~ '^op_[a-z0-9_]+$'", name="id_prefix"),
+        CheckConstraint("length(idempotency_key) > 0", name="key_nonempty"),
+    )
+
+    customer_id: Mapped[str] = mapped_column(String(100))
+    idempotency_key: Mapped[str] = mapped_column(String(200))
+    request: Mapped[dict[str, object]] = mapped_column(JSONB)
+    response: Mapped[dict[str, object]] = mapped_column(JSONB)
+
+
 # Dependency order is explicit: child rows never precede the records they reference.
 BUSINESS_MODELS: tuple[type[SandboxRow], ...] = (
     Customer,
