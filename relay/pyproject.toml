@@ -61,4 +61,7 @@ addopts = "-ra --strict-config --strict-markers"
 asyncio_mode = "strict"
 asyncio_default_fixture_loop_scope = "function"
 filterwarnings = ["error"]
-markers = ["integration: requires the migrated real Postgres database"]
+markers = [
+    "integration: requires the migrated real Postgres database",
+    "concurrency: uses independent connections and committed temporary sandboxes",
+]
