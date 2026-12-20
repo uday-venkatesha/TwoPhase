@@ -145,7 +145,8 @@ for implementation commit `d783c1f`; the PR checks also verify subsequent docume
   expiry uses actual UTC time. Expired-sandbox cleanup is not built yet.
 - Conversations, attachments, confirmations, runs, approvals, jobs and checkpoints
   arrive with their owning features. Shared reviewed search chunks exist now.
-- There is no working agent, API, UI, model client or tracing integration yet.
+- There is no working agent, customer API, product UI, chat-model client or tracing
+  integration yet. Local embedding inference and the developer Inspector exist now.
 - Redaction covers configured secret values, sensitive field names, connection
   credentials, bearer/API-key patterns and card-like numbers. It is not a complete
   detector for arbitrary or encoded secrets; callers must avoid logging sensitive payloads.

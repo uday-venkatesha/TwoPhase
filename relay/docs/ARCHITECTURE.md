@@ -362,7 +362,7 @@ policy would have allowed automatically).
 
 The table below is the full target. Phase 1 implements `sandboxes`, `users`,
 `customers`, `cards`, `charges`, `refunds`, `fees`, `fee_reversals`, `disputes`,
-`tickets` and `audit_log`. Conversation, attachment, confirmation, runtime and
+`tickets` and `audit_log`. Conversation, attachment, confirmation and runtime
 tables arrive with their owning features. Phase 2 adds `operation_receipts` for durable
 service replay; Phase 3 adds `policy_chunks` with 384-dimensional embeddings and a
 generated full-text search column. Thirteen application tables now exist.
