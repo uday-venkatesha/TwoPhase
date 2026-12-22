@@ -1,0 +1,150 @@
+"""Authorize a thread before checkpoint access, serialize its runs and resume pending steps."""
+
+import asyncio
+from collections.abc import Awaitable, Callable
+from datetime import UTC, datetime
+from uuid import uuid4
+
+from langchain_core.runnables import RunnableConfig
+from langgraph.checkpoint.postgres.aio import AsyncPostgresSaver
+from langgraph.checkpoint.serde.jsonplus import JsonPlusSerializer
+from psycopg import AsyncConnection
+from psycopg.rows import dict_row
+from sqlalchemy.engine import make_url
+from structlog.contextvars import bound_contextvars
+
+from relay.agent.graph import Tools, build_graph
+from relay.agent.state import AgentState
+from relay.agent.threads import ThreadStore
+from relay.config import Settings
+from relay.llm.client import ManagedLLM
+from relay.llm.config import Models
+from relay.llm.types import ModelError
+from relay.observability.tracing import Tracer
+
+
+class AgentRunner:
+    """Run the deliberately naive baseline only in local development or tests."""
+
+    def __init__(
+        self,
+        settings: Settings,
+        store: ThreadStore,
+        llm: ManagedLLM,
+        tools: Tools,
+        models: Models,
+        tracer: Tracer,
+        *,
+        backend: str,
+        after_tool: Callable[[str], Awaitable[None]] | None = None,
+    ) -> None:
+        """Keep test fault injection outside user-visible CLI arguments."""
+        if settings.app_env == "production":
+            raise ValueError("The naive baseline is disabled in production")
+        self.settings, self.store, self.llm, self.tools = settings, store, llm, tools
+        self.models, self.tracer, self.backend, self.after_tool = (
+            models,
+            tracer,
+            backend,
+            after_tool,
+        )
+        self.instructions = (settings.project_dir / "config/agent-prompt.txt").read_text()
+
+    async def run(self, thread_id: str, customer_id: str, message: str | None = None) -> AgentState:
+        """Resume a pending graph with None, or append a new user turn after the previous run ends."""
+        thread = await self.store.owned(thread_id, customer_id)
+        model_name = "fake-alice-v1" if self.backend == "fake" else self.models.agent.model
+        if thread.backend != self.backend or thread.model_name != model_name:
+            raise ValueError("Thread backend/model differs from the selected configuration")
+        scope = self.store.scope(thread)
+        dsn = (
+            make_url(self.settings.database_url.get_secret_value())
+            .set(drivername="postgresql")
+            .render_as_string(hide_password=False)
+        )
+        async with await AsyncConnection.connect(
+            dsn,
+            autocommit=True,
+            prepare_threshold=0,
+            row_factory=dict_row,
+            connect_timeout=10,
+            options="-c search_path=relay_checkpoints,public -c timezone=UTC -c statement_timeout=10000",
+        ) as connection:
+            row = await (
+                await connection.execute(
+                    "SELECT pg_try_advisory_lock(hashtextextended(%s,0)) AS acquired", (thread_id,)
+                )
+            ).fetchone()
+            if not row or not row["acquired"]:
+                raise ValueError("This thread is already running in another process")
+            saver = AsyncPostgresSaver(
+                connection,
+                serde=JsonPlusSerializer(
+                    pickle_fallback=False, allowed_json_modules=[], allowed_msgpack_modules=[]
+                ),
+            )
+            graph = build_graph(
+                llm=self.llm,
+                tools=self.tools,
+                scope=scope,
+                limits=self.models.run,
+                tracer=self.tracer,
+                instructions=self.instructions,
+                checkpointer=saver,
+                after_tool=self.after_tool,
+            )
+            config: RunnableConfig = {
+                "configurable": {"thread_id": thread_id},
+                "recursion_limit": self.models.run.recursion_limit,
+            }
+            snapshot = await graph.aget_state(config)
+            previous = AgentState.model_validate(snapshot.values) if snapshot.values else None
+            graph_input: AgentState | None
+            if previous and (
+                previous.thread_id,
+                previous.sandbox_id,
+                previous.customer_id,
+                previous.actor_id,
+            ) != (thread.id, scope.sandbox_id, scope.customer_id, scope.actor_id):
+                raise ValueError("Checkpoint ownership does not match its thread")
+            if snapshot.next:
+                if message is not None:
+                    raise ValueError(
+                        "Thread has pending work; use --resume before adding a message"
+                    )
+                assert previous is not None
+                state, graph_input = previous, None
+            elif message is None:
+                if previous is None:
+                    raise ValueError("This thread has no saved conversation")
+                return previous
+            else:
+                if not message.strip() or len(message) > 2000 or "\x00" in message:
+                    raise ValueError("Message must contain 1–2000 characters without null bytes")
+                state = AgentState(
+                    thread_id=thread.id,
+                    **scope.model_dump(),
+                    run_id=f"run_{uuid4().hex}",
+                    started_at=datetime.now(UTC).isoformat(),
+                    model_index=previous.model_index if previous else 0,
+                    messages=[
+                        *(previous.messages if previous else []),
+                        {"role": "user", "content": message},
+                    ],
+                )
+                graph_input = state
+            remaining = self.models.run.timeout_seconds - state.elapsed_ms / 1000
+            if remaining <= 0:
+                raise ModelError("Saved run exhausted its time budget")
+            try:
+                with (
+                    bound_contextvars(thread_id=thread.id, run_id=state.run_id),
+                    self.tracer.run(
+                        thread_id=thread.id, run_id=state.run_id, sandbox_id=scope.sandbox_id
+                    ),
+                ):
+                    async with asyncio.timeout(remaining):
+                        result = await graph.ainvoke(graph_input, config, durability="sync")
+                    return AgentState.model_validate(result)
+            finally:
+                await self.tracer.flush()

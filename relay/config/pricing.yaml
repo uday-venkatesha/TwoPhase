@@ -1,0 +1,12 @@
+schema_version: 1
+checked_on: "2026-12-21"
+source: https://developers.openai.com/api/docs/models/gpt-6.1-terra
+# Standard text rates; input is bounded far below the long-context threshold.
+# Decimal strings avoid binary floating-point money calculations.
+models:
+  gpt-6.1-terra:
+    input_usd_per_million: "1.00"
+    cached_input_usd_per_million: "0.05"
+    cache_write_30m_usd_per_million: "1.25"
+    cache_write_12h_usd_per_million: "2.50"
+    output_usd_per_million: "5.00"

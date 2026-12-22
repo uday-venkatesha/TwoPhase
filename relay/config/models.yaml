@@ -1,0 +1,17 @@
+schema_version: 1
+agent:
+  model: gpt-6.1-terra
+  reasoning_effort: low
+  max_output_tokens: 4096
+  max_input_bytes: 64000
+  timeout_seconds: 30
+  max_attempts: 3
+  requests_per_minute: 60
+  max_concurrent: 2
+run:
+  max_tool_calls: 8
+  max_model_calls: 10
+  recursion_limit: 25
+  timeout_seconds: 120
+  tool_timeout_seconds: 10
+  max_cost_nano_usd: 1000000000
