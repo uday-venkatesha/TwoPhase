@@ -147,7 +147,7 @@ make check          # Run lint, types and the fast tests.
 make test-all       # Include real database and HTTP contract tests.
 ```
 
-Actual output from this checkout, trimmed:
+Historical Phase 3 output; current counts are in the Phase 4 guide:
 
 ```text
 All checks passed!
@@ -182,7 +182,7 @@ GIN index, model snapshot and Reciprocal Rank Fusion.
 ## How this connects
 
 Phase 2 supplied transaction-safe actions. Phase 3 makes those actions callable
-through a private protocol boundary. Phase 4 will connect a model and hide identity
+through a private protocol boundary. **Changed in Phase 4:** the local CLI connects a model and hides identity
 fields from its schemas. Customer authentication, policy decisions and durable human
 approvals still belong to later phases; a working protocol does not replace them.
 

@@ -234,7 +234,7 @@ or source. Known traps:
 
 ## 12. Commands
 
-Available after Phase 3 implementation, from either Git's root or `relay/`:
+Available after Phase 4 implementation, from either Git's root or `relay/`:
 
 ```
 make setup        # install locked Python deps and pre-commit hooks; create .env if absent
@@ -247,7 +247,16 @@ make search-setup # download pinned local model and index the reviewed handbook
 make test-all     # unit + real-Postgres/MCP tests (migrate, seed and search-setup first)
 make mcp SERVER=customers  # private server; also payments or policies, separate terminals
 make inspector    # pinned developer UI; requires Node 24.22.1 and npm 11.19.1
+make observability-up     # optional independent Langfuse stack; adequate Docker resources required
+make observability-check  # export synthetic spans and require server readback
+make observability-down   # stop only the optional tracing stack, retaining volumes
 ```
+
+From `relay/`, `uv run --locked relay chat --as cus_alice --fake` runs the scripted
+CLI. Omit `--fake` for the configured paid model; `--thread thr_... --resume`
+continues interrupted work. Phase 4's explicit no-gate baseline is local fictional
+development/test only, rejects production mode, and does not implement the product
+protections in section 7. Preserve that scope until their owning phases; see ADR-0010.
 
 Planned targets, introduced only when their phase needs them:
 
@@ -263,8 +272,8 @@ Concurrency tests use committed private sandboxes and independent connections;
 ordinary integration tests use rollback savepoints. Phase 3's isolated Inspector
 uses JavaScript dependencies; product frontend dependencies arrive in Phase 12.
 `make model-setup` and `make index-policies` run search setup's individual steps.
-The optional Langfuse Compose profile
-is deferred to Phase 4 (ADR-0004). Keep this list accurate as phases add commands.
+The optional Langfuse Compose profile is separate from ordinary `make up`; see
+ADR-0011 for pins, credentials and resource constraints. Keep this list accurate.
 
 ---
 

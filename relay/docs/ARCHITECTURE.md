@@ -2,6 +2,13 @@
 
 This is the full design. `AGENTS.md` has the short version and the rules.
 
+**Current implementation (Phase 4):** a development/test CLI runs the deliberately
+naive two-node `agent → execute → agent` loop against private MCP tools. Each thread
+owns a cloned fictional sandbox and durable Postgres checkpoints. A verified token,
+policy gate, quarantined reader, approvals, workers, customer API and UI remain
+future work. The production design below is not a claim that these protections
+already exist. See [ADR-0010](decisions/0010-naive-agent-and-recovery.md).
+
 ---
 
 ## 1. The product
@@ -365,7 +372,8 @@ The table below is the full target. Phase 1 implements `sandboxes`, `users`,
 `tickets` and `audit_log`. Conversation, attachment, confirmation and runtime
 tables arrive with their owning features. Phase 2 adds `operation_receipts` for durable
 service replay; Phase 3 adds `policy_chunks` with 384-dimensional embeddings and a
-generated full-text search column. Thirteen application tables now exist.
+generated full-text search column. Phase 4 adds `agent_threads`, bringing the public
+application count to fourteen, plus four SDK tables in `relay_checkpoints`.
 
 | Table | Notes |
 |---|---|
@@ -385,7 +393,8 @@ generated full-text search column. Thirteen application tables now exist.
 | `audit_log` | Every gate decision, write, approval, with actor and rule IDs |
 | `operation_receipts` | Phase 2: scoped retry key, exact request and original response for every domain write |
 | `policy_chunks` | Handbook text for search (hybrid full-text + vector) |
-| LangGraph checkpoint tables | Created by the Postgres checkpointer |
+| `agent_threads` | Phase 4: sandbox/customer/actor ownership, backend and model binding |
+| LangGraph checkpoint tables | Phase 4: frozen SDK DDL applied only by Alembic 0004 in `relay_checkpoints` |
 
 Every business table has `sandbox_id`, and every query filters on it. A repository
 base class enforces this so it can't be forgotten.
@@ -413,8 +422,17 @@ Every HTTP entry requires the internal bearer token before protocol parsing.
 Strict Pydantic inputs reject coercion and unknown fields; output schemas are
 published and validated. Body size is capped at 64 KiB and Host/Origin checks
 restrict browser access. These controls authenticate the calling service, not a
-customer. Identity arguments still come from trusted application code; Phase 4
-must hide them from model-visible schemas. No policy gate or approval flow exists.
+customer. Phase 4 strips identity and retry keys from model-visible schemas,
+rejects forged identity arguments and injects trusted thread ownership at execution.
+No policy gate or approval flow exists.
+
+The Phase 4 checkpointer saves proposals and deterministic caller retry keys before
+tool execution, synchronously. A process restart replays any interrupted node with
+the same keys. A connection-owned advisory lock prevents concurrent runs in one
+thread. Thread ownership is checked before reading a checkpoint; checkpoint data
+cascades when its thread is deleted. Serialization disables pickle and arbitrary
+module reconstruction. Full conversation history resides in the checkpoint, while
+traces omit its payloads. The local persona selector is not customer authentication.
 
 Search reads only `sbx_policy_handbook_v1`, a reserved administrative sandbox.
 Visitor copies never contain handbook chunks. Local MiniLM embeddings use an
@@ -449,6 +467,20 @@ injection-proof.
 
 ## 11. Observability
 
+Phase 4 implements the tracing and logging bullets below. Metrics endpoints and
+product health endpoints remain planned. Local traces are private JSONL files;
+configured Langfuse credentials additionally export run, node, attempt and tool
+spans. Retries have separate observations, and unknown provider charges remain
+null. No chat, tool arguments/results or raw exceptions are exported.
+
+All model calls use `relay.llm`. Exact versions and API settings are described in
+[ADR-0011](decisions/0011-model-boundary-and-tracing.md). Actual token usage is billed
+using decimal rates and integer nanodollars. The current $1 per-turn threshold is
+an observed-usage stop, not a hard provider billing cap. In-process pacing and
+concurrency are not a distributed rate limiter. Repeated provider calls after a
+crash can spend more than the checkpoint records; monetary tools still replay their
+durable operation receipts.
+
 - **Traces** (Langfuse): one trace per run, spans for every node, model call and tool
   call, tagged with `sandbox_id`, `thread_id`, `run_id`, model and cost.
 - **Logs**: JSON via `structlog`, correlated by `request_id` and `run_id`.
@@ -479,10 +511,13 @@ injection-proof.
 self-hosted Langfuse (`--profile observability`). API, worker and MCP servers run as
 separate processes (`make dev`), the way production would split them.
 
-Phase 0 implements Postgres and Redis only. Host connections use localhost ports
-55432 and 56379 by default; both are configurable in `.env`. The Langfuse profile
-arrives in Phase 4 ([ADR-0004](decisions/0004-defer-local-langfuse.md)); `make dev`
-is a later-phase command.
+Application host connections use localhost ports 55432 and 56379 by default;
+both are configurable in `.env`. Phase 4 adds the separate
+`docker-compose.observability.yml` profile through `make observability-up` and
+`make observability-down`. It owns six tracing services and separate volumes,
+with web/object storage on loopback ports 53000/59000. Credentials are generated
+once in private `.env.observability`; the API smoke check runs in CI. `make dev`
+is still a later-phase command. See [ADR-0011](decisions/0011-model-boundary-and-tracing.md).
 
 ### Free public demo
 

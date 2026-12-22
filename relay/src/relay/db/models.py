@@ -87,6 +87,7 @@ class User(SandboxRow):
 
     __tablename__ = "users"
     __table_args__ = (
+        UniqueConstraint("sandbox_id", "id", "customer_id"),
         ForeignKeyConstraint(
             ["sandbox_id", "customer_id"], ["customers.sandbox_id", "customers.id"]
         ),
@@ -98,6 +99,29 @@ class User(SandboxRow):
     display_name: Mapped[str] = mapped_column(String(120))
     role: Mapped[str] = mapped_column(String(20))
     customer_id: Mapped[str | None] = mapped_column(String(100))
+
+
+class AgentThread(SandboxRow):
+    """Bind a development conversation and its checkpoint namespace to one immutable persona."""
+
+    __tablename__ = "agent_threads"
+    __table_args__ = (
+        UniqueConstraint("id"),
+        ForeignKeyConstraint(
+            ["sandbox_id", "customer_id"], ["customers.sandbox_id", "customers.id"]
+        ),
+        ForeignKeyConstraint(
+            ["sandbox_id", "actor_id", "customer_id"],
+            ["users.sandbox_id", "users.id", "users.customer_id"],
+        ),
+        CheckConstraint("id ~ '^thr_[a-z0-9_]+$'", name="id_prefix"),
+        CheckConstraint("backend IN ('fake', 'openai')", name="backend"),
+    )
+
+    customer_id: Mapped[str] = mapped_column(String(100))
+    actor_id: Mapped[str] = mapped_column(String(100))
+    backend: Mapped[str] = mapped_column(String(20))
+    model_name: Mapped[str] = mapped_column(String(100))
 
 
 class Card(SandboxRow):

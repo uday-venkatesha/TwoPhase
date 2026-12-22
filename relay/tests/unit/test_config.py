@@ -12,7 +12,15 @@ from relay.config import Settings
 def isolated_settings(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
     """Prevent a developer's environment or .env from influencing the tests."""
     monkeypatch.chdir(tmp_path)
-    for name in ("APP_ENV", "LOG_LEVEL", "DATABASE_URL", "REDIS_URL"):
+    for name in (
+        "APP_ENV",
+        "LOG_LEVEL",
+        "DATABASE_URL",
+        "REDIS_URL",
+        "OPENAI_API_KEY",
+        "LANGFUSE_PUBLIC_KEY",
+        "LANGFUSE_SECRET_KEY",
+    ):
         monkeypatch.delenv(name, raising=False)
         monkeypatch.delenv(name.lower(), raising=False)
 
@@ -50,6 +58,26 @@ def test_environment_overrides_dotenv(monkeypatch: pytest.MonkeyPatch, tmp_path:
     settings = Settings()
     assert settings.log_level == "WARNING"
     assert settings.redis_url.get_secret_value() == "redis://localhost:6379/0"
+
+
+def test_optional_provider_credentials_allow_blanks_and_hide_secrets(monkeypatch):
+    """The copied example works without paid services; configured secrets remain secret wrappers."""
+    set_connections(monkeypatch)
+    for name in ("OPENAI_API_KEY", "LANGFUSE_PUBLIC_KEY", "LANGFUSE_SECRET_KEY"):
+        monkeypatch.setenv(name, "")
+    settings = Settings()
+    assert (
+        settings.openai_api_key
+        is settings.langfuse_public_key
+        is settings.langfuse_secret_key
+        is None
+    )
+    monkeypatch.setenv("OPENAI_API_KEY", "provider-private-example")
+    monkeypatch.setenv("LANGFUSE_SECRET_KEY", "tracing-private-example")
+    settings = Settings()
+    for representation in (str(settings), repr(settings), settings.model_dump_json()):
+        assert "provider-private-example" not in representation
+        assert "tracing-private-example" not in representation
 
 
 def test_missing_connections_fail_clearly() -> None:

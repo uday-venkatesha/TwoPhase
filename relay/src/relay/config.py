@@ -27,6 +27,20 @@ class Settings(BaseSettings):
     internal_service_token: SecretStr | None = None
     project_dir: Path = Path(".")
     embedding_cache_dir: Path = Path(".cache/embeddings")
+    openai_api_key: SecretStr | None = None
+    langfuse_public_key: str | None = None
+    langfuse_secret_key: SecretStr | None = None
+    langfuse_base_url: str = "http://127.0.0.1:53000"
+    trace_dir: Path = Path(".cache/traces")
+    mcp_customers_url: str = "http://127.0.0.1:8801/mcp"
+    mcp_payments_url: str = "http://127.0.0.1:8802/mcp"
+    mcp_policies_url: str = "http://127.0.0.1:8803/mcp"
+
+    @field_validator("openai_api_key", "langfuse_public_key", "langfuse_secret_key", mode="before")
+    @classmethod
+    def empty_optional_secret(cls, value: object) -> object:
+        """Treat blank example settings as absent, never as usable credentials."""
+        return None if value == "" else value
 
     @field_validator("internal_service_token", mode="before")
     @classmethod

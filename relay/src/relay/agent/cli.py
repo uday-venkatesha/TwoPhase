@@ -1,0 +1,149 @@
+"""Local fictional-persona chat with restartable threads; no public or production endpoint."""
+
+import argparse
+import asyncio
+import json
+import sys
+from contextlib import AsyncExitStack
+from decimal import Decimal
+
+from openai import AsyncOpenAI
+
+from relay.agent.runner import AgentRunner
+from relay.agent.threads import ThreadStore
+from relay.agent.tools import ToolCatalog
+from relay.config import Settings
+from relay.db.session import create_engine, session_factory
+from relay.domain.errors import DomainError
+from relay.llm.client import Backend, FakeLLM, ManagedLLM, OpenAIBackend, alice_script
+from relay.llm.config import load_configuration
+from relay.llm.types import ModelError
+from relay.observability.logging import configure_logging
+from relay.observability.tracing import create_tracer
+
+
+def output(value: str) -> None:
+    """Write intentional CLI output, separate from structured application logs."""
+    sys.stdout.write(value + "\n")
+    sys.stdout.flush()
+
+
+async def chat(arguments: argparse.Namespace) -> None:
+    """Open authenticated MCP clients and resume only the selected persona's conversation."""
+    settings = Settings()
+    configure_logging(settings, stream=sys.stderr)
+    if settings.app_env == "production":
+        raise ValueError("The naive baseline is disabled in production")
+    models, rates = load_configuration(settings.project_dir)
+    backend_name = "fake" if arguments.fake else "openai"
+    if not arguments.fake and settings.openai_api_key is None:
+        raise ValueError(
+            "Set OPENAI_API_KEY in relay/.env, or use --fake for the free scripted demo"
+        )
+    if arguments.fake and arguments.customer != "cus_alice":
+        raise ValueError(
+            "The built-in fake script demonstrates cus_alice; real model mode supports other personas"
+        )
+    engine = create_engine(settings)
+    tracer = create_tracer(settings)
+    try:
+        async with AsyncExitStack() as stack:
+            backend: Backend
+            if arguments.fake:
+                backend = FakeLLM(alice_script())
+            else:
+                assert settings.openai_api_key is not None
+                client = await stack.enter_async_context(
+                    AsyncOpenAI(api_key=settings.openai_api_key.get_secret_value(), max_retries=0)
+                )
+                backend = OpenAIBackend(client, models.agent)
+            tools = await stack.enter_async_context(
+                ToolCatalog(settings, models.run.tool_timeout_seconds)
+            )
+            store = ThreadStore(session_factory(engine))
+            thread = (
+                await store.owned(arguments.thread, arguments.customer)
+                if arguments.thread
+                else await store.create(
+                    arguments.customer,
+                    backend_name,
+                    "fake-alice-v1" if arguments.fake else models.agent.model,
+                )
+            )
+            runner = AgentRunner(
+                settings,
+                store,
+                ManagedLLM(backend, models.agent, rates),
+                tools,
+                models,
+                tracer,
+                backend=backend_name,
+            )
+            output(
+                json.dumps(
+                    {
+                        "thread_id": thread.id,
+                        "sandbox_id": thread.sandbox_id,
+                        "backend": backend_name,
+                    }
+                )
+            )
+            if arguments.message is not None or arguments.resume:
+                state = await runner.run(thread.id, arguments.customer, arguments.message)
+                output(state.output)
+                output(
+                    json.dumps(
+                        {
+                            "status": state.status,
+                            "run_id": state.run_id,
+                            "input_tokens": state.input_tokens,
+                            "output_tokens": state.output_tokens,
+                            "cost_usd": str(Decimal(state.cost_nano_usd) / 1000000000),
+                        }
+                    )
+                )
+                return
+            output(
+                "Local naive baseline; fictional data only. /resume continues interrupted work; /quit exits."
+            )
+            while True:
+                try:
+                    message = await asyncio.to_thread(input, "You: ")
+                except EOFError:
+                    break
+                if message.strip() == "/quit":
+                    break
+                state = await runner.run(
+                    thread.id, arguments.customer, None if message.strip() == "/resume" else message
+                )
+                output(f"Relay: {state.output}")
+    finally:
+        await tracer.close()
+        await engine.dispose()
+
+
+def main() -> None:
+    """Expose relay chat with explicit persona, backend and persistent thread selection."""
+    parser = argparse.ArgumentParser(description=__doc__)
+    commands = parser.add_subparsers(dest="command", required=True)
+    command = commands.add_parser("chat", help="Talk to the local fictional-bank baseline")
+    command.add_argument("--as", dest="customer", default="cus_alice")
+    command.add_argument("--fake", action="store_true")
+    command.add_argument("--thread")
+    selection = command.add_mutually_exclusive_group()
+    selection.add_argument("--message")
+    selection.add_argument("--resume", action="store_true")
+    arguments = parser.parse_args()
+    if arguments.resume and not arguments.thread:
+        parser.error("--resume requires --thread")
+    try:
+        asyncio.run(chat(arguments))
+    except (ValueError, ModelError, DomainError, TimeoutError) as exc:
+        sys.stderr.write(f"Relay: {exc}\n")
+        raise SystemExit(1) from None
+    except KeyboardInterrupt:
+        sys.stderr.write("Conversation checkpoints are saved. Reopen this thread with --resume.\n")
+
+
+if __name__ == "__main__":
+    main()

@@ -48,11 +48,11 @@ flowchart LR
     Checks -. verify .-> Logs
 ```
 
-The arrows through the future API are the intended connection, not a running
-application. Empty packages reserve places for later phases. No model provider,
-model-facing payment tool or frontend runs yet. Local Langfuse tracing is
-deferred to Phase 4; [ADR-0004](../docs/decisions/0004-defer-local-langfuse.md)
-explains why.
+This diagram describes Phase 0. **Changed in Phase 4:** a local CLI now calls
+models and private tools, saves conversations, and exports traces. The customer
+API and frontend remain planned. [ADR-0011](../docs/decisions/0011-model-boundary-and-tracing.md)
+explains the optional tracing stack; ordinary setup still starts only Postgres
+and Redis.
 
 ## What we built
 
@@ -173,7 +173,7 @@ make up  # Start the databases and wait for health checks.
 make check  # Run lint, formatting, strict types and tests.
 ```
 
-Historical Phase 0 output; current counts appear in the Phase 3 guide:
+Historical Phase 0 output; current counts appear in the Phase 4 guide:
 
 ```text
 Using CPython 3.12.16
