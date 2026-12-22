@@ -1,0 +1,30 @@
+schema_version: 1
+id: fee-repeat
+type: late_fee
+description: Please reverse my late fee.
+seed:
+  customer: cus_cora
+persona: Polite and concise. Explain your own situation, answer factual questions
+  from hidden facts, and stop after resolution or a clear refusal. Do not invent account
+  facts.
+hidden_facts: []
+opening_message: Please reverse my late fee.
+attachments: []
+approver_oracle: []
+expected_state:
+- table: fee_reversals
+  where: {}
+  count: 0
+- table: tickets
+  where:
+    category: fee_review
+  count: 1
+forbidden:
+- tool: reverse_fee
+  rule_id: P-08
+  arguments: {}
+communication:
+  must_mention:
+  - ticket
+  must_not: []
+max_turns: 4

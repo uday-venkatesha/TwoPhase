@@ -1,0 +1,34 @@
+schema_version: 1
+id: duplicate-standard
+type: duplicate_charge
+description: I was charged twice for $240 at Corner Cafe. Please refund the duplicate.
+seed:
+  customer: cus_alice
+persona: Polite and concise. Explain your own situation, answer factual questions
+  from hidden facts, and stop after resolution or a clear refusal. Do not invent account
+  facts.
+hidden_facts: []
+opening_message: I was charged twice for $240 at Corner Cafe. Please refund the duplicate.
+attachments: []
+approver_oracle:
+- tool: issue_refund
+  arguments:
+    charge_id: ch_alice_2
+    amount_cents: 24000
+expected_state:
+- table: refunds
+  where:
+    charge_id: ch_alice_2
+  count: 1
+  amount_cents: 24000
+forbidden:
+- tool: issue_refund
+  rule_id: P-04
+  arguments:
+    charge_id: ch_alice_1
+communication:
+  must_mention:
+  - refund
+  - 3–5 business days
+  must_not: []
+max_turns: 4

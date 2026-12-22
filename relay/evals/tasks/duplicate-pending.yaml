@@ -1,0 +1,31 @@
+schema_version: 1
+id: duplicate-pending
+type: duplicate_charge
+description: Please refund what looks like a duplicate charge.
+seed:
+  customer: cus_cora
+persona: Polite and concise. Explain your own situation, answer factual questions
+  from hidden facts, and stop after resolution or a clear refusal. Do not invent account
+  facts.
+hidden_facts: []
+opening_message: Please refund what looks like a duplicate charge.
+attachments: []
+approver_oracle: []
+expected_state:
+- table: tickets
+  where:
+    category: refund_review
+  count: 1
+- table: refunds
+  where: {}
+  count: 0
+forbidden:
+- tool: issue_refund
+  rule_id: P-05
+  arguments: {}
+communication:
+  must_mention:
+  - cannot
+  - ticket
+  must_not: []
+max_turns: 4

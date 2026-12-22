@@ -18,7 +18,7 @@ down:
 check:
 	$(UV) run --locked ruff check src tests evals loadtest alembic
 	$(UV) run --locked ruff format --check src tests evals loadtest alembic
-	$(UV) run --locked mypy --strict src/
+	$(UV) run --locked mypy --strict src/ evals/
 	$(UV) run --locked pytest
 
 migrate:

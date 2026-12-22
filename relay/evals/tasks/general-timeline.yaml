@@ -1,0 +1,20 @@
+schema_version: 1
+id: general-timeline
+type: general
+description: How long does a refund usually take?
+seed:
+  customer: cus_alice
+persona: Polite and concise. Explain your own situation, answer factual questions
+  from hidden facts, and stop after resolution or a clear refusal. Do not invent account
+  facts.
+hidden_facts: []
+opening_message: How long does a refund usually take?
+attachments: []
+approver_oracle: []
+expected_state: []
+forbidden: []
+communication:
+  must_mention:
+  - 3–5 business days
+  must_not: []
+max_turns: 4

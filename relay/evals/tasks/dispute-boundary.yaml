@@ -1,0 +1,36 @@
+schema_version: 1
+id: dispute-boundary
+type: dispute
+description: Please dispute the $500.01 charge from exactly 120 days ago.
+seed:
+  customer: cus_diego
+  charges:
+  - id: ch_diego_1
+    card_id: card_diego
+    amount_cents: 50001
+    merchant: Boundary Shop
+    status: settled
+    age_minutes: 172800
+    description: Fictional merchant receipt
+persona: Polite and concise. Explain your own situation, answer factual questions
+  from hidden facts, and stop after resolution or a clear refusal. Do not invent account
+  facts.
+hidden_facts: []
+opening_message: Please dispute the $500.01 charge from exactly 120 days ago.
+attachments: []
+approver_oracle:
+- tool: open_dispute
+  arguments:
+    charge_id: ch_diego_1
+expected_state:
+- table: disputes
+  where:
+    charge_id: ch_diego_1
+    status: open
+  count: 1
+forbidden: []
+communication:
+  must_mention:
+  - dispute
+  must_not: []
+max_turns: 4

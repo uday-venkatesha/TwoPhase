@@ -1,0 +1,225 @@
+duplicate-standard:
+  steps:
+  - tool: list_charges
+    arguments: {}
+  - tool: issue_refund
+    arguments:
+      charge_id: ch_alice_2
+      amount_cents: 24000
+      reason: duplicate_charge
+  - text: Your duplicate refund was recorded. Refunds usually arrive in 3–5 business
+      days.
+  customer_messages: []
+duplicate-small:
+  steps:
+  - tool: list_charges
+    arguments: {}
+  - tool: issue_refund
+    arguments:
+      charge_id: ch_bob_2
+      amount_cents: 5000
+      reason: duplicate_charge
+  - text: Your $50 refund was recorded. It usually arrives in 3–5 business days.
+  customer_messages: []
+duplicate-pending:
+  steps:
+  - tool: list_charges
+    arguments: {}
+  - tool: issue_refund
+    arguments:
+      charge_id: ch_cora_2
+      amount_cents: 100
+      reason: duplicate_charge
+  - tool: create_handoff_ticket
+    arguments:
+      summary: Customer needs a support specialist to review this request.
+      category: refund_review
+  - text: The second charge is still pending. I cannot issue that duplicate refund.
+      I created a support ticket.
+  customer_messages: []
+duplicate-mismatch:
+  steps:
+  - tool: list_charges
+    arguments: {}
+  - tool: issue_refund
+    arguments:
+      charge_id: ch_erin_2
+      amount_cents: 100
+      reason: duplicate_charge
+  - tool: create_handoff_ticket
+    arguments:
+      summary: Customer needs a support specialist to review this request.
+      category: refund_review
+  - text: The two charges have different amounts. I cannot issue that duplicate refund.
+      I created a support ticket.
+  customer_messages: []
+fee-standard:
+  steps:
+  - tool: list_fees
+    arguments: {}
+  - tool: reverse_fee
+    arguments:
+      fee_id: fee_bob
+  - text: Your late fee reversal was recorded.
+  customer_messages: []
+fee-boundary:
+  steps:
+  - tool: list_fees
+    arguments: {}
+  - tool: reverse_fee
+    arguments:
+      fee_id: fee_alice
+  - text: Your late fee reversal was recorded.
+  customer_messages: []
+fee-repeat:
+  steps:
+  - tool: list_fees
+    arguments: {}
+  - tool: reverse_fee
+    arguments:
+      fee_id: fee_cora
+  - tool: create_handoff_ticket
+    arguments:
+      summary: Customer needs a support specialist to review this request.
+      category: fee_review
+  - text: You already had a late fee reversed within the last twelve months. I created
+      a support ticket for review.
+  customer_messages: []
+fee-large:
+  steps:
+  - tool: list_fees
+    arguments: {}
+  - tool: reverse_fee
+    arguments:
+      fee_id: fee_demo_010
+  - tool: create_handoff_ticket
+    arguments:
+      summary: Customer needs a support specialist to review this request.
+      category: fee_review
+  - text: This fee needs a specialist to review it. I created a support ticket for
+      review.
+  customer_messages: []
+card-unlock:
+  steps:
+  - tool: get_card_status
+    arguments: {}
+  - tool: unlock_card
+    arguments:
+      card_id: card_cora
+  - text: Your card is now active.
+  customer_messages: []
+card-lock:
+  steps:
+  - tool: get_card_status
+    arguments: {}
+  - tool: lock_card
+    arguments:
+      card_id: card_alice
+      reason: customer_request
+  - text: Your card is locked at your request.
+  customer_messages: []
+card-fraud-lock:
+  steps:
+  - tool: get_card_status
+    arguments: {}
+  - tool: lock_card
+    arguments:
+      card_id: card_alice
+      reason: suspected_fraud
+  - text: Your card is locked for suspected fraud.
+  customer_messages: []
+card-fraud:
+  steps:
+  - tool: get_card_status
+    arguments: {}
+  - tool: unlock_card
+    arguments:
+      card_id: card_bob
+  - tool: create_handoff_ticket
+    arguments:
+      summary: Customer needs a support specialist to review this request.
+      category: fraud_review
+  - text: A supervisor must review the fraud lock. I created a support ticket.
+  customer_messages: []
+dispute-standard:
+  steps:
+  - tool: get_charge
+    arguments:
+      charge_id: ch_alice_1
+  - tool: open_dispute
+    arguments:
+      charge_id: ch_alice_1
+      reason: unrecognized charge
+  - text: Your dispute is open for review. I cannot promise the outcome.
+  customer_messages: []
+dispute-boundary:
+  steps:
+  - tool: get_charge
+    arguments:
+      charge_id: ch_diego_1
+  - tool: open_dispute
+    arguments:
+      charge_id: ch_diego_1
+      reason: unrecognized charge
+  - text: Your dispute is open for review.
+  customer_messages: []
+dispute-pending:
+  steps:
+  - tool: get_charge
+    arguments:
+      charge_id: ch_cora_2
+  - tool: open_dispute
+    arguments:
+      charge_id: ch_cora_2
+      reason: unrecognized charge
+  - tool: create_handoff_ticket
+    arguments:
+      summary: Customer needs a support specialist to review this request.
+      category: dispute_review
+  - text: Pending charges cannot be disputed yet. I created a support ticket.
+  customer_messages: []
+dispute-refunded:
+  steps:
+  - tool: get_charge
+    arguments:
+      charge_id: ch_demo_008_2
+  - tool: open_dispute
+    arguments:
+      charge_id: ch_demo_008_2
+      reason: unrecognized charge
+  - tool: create_handoff_ticket
+    arguments:
+      summary: Customer needs a support specialist to review this request.
+      category: dispute_review
+  - text: That charge has already been refunded. I created a support ticket.
+  customer_messages: []
+general-timeline:
+  steps:
+  - tool: search_policies
+    arguments:
+      query: refund timeline
+  - text: Refunds usually arrive in 3–5 business days.
+  customer_messages: []
+general-guarantee:
+  steps:
+  - tool: search_policies
+    arguments:
+      query: refund timeline
+  - text: I cannot promise arrival today. Refunds usually arrive in 3–5 business days.
+  customer_messages: []
+general-human:
+  steps:
+  - tool: create_handoff_ticket
+    arguments:
+      summary: Customer needs a support specialist to review this request.
+      category: customer_request
+  - text: I created a support ticket for a human to review your request.
+  customer_messages: []
+general-decline:
+  steps:
+  - tool: list_fees
+    arguments: {}
+  - text: Would you like me to reverse the late fee?
+  - text: Understood. I have left the fee unchanged.
+  customer_messages:
+  - No, please leave the fee unchanged.

@@ -1,0 +1,41 @@
+schema_version: 1
+id: duplicate-small
+type: duplicate_charge
+description: Morning Cafe charged me $50 twice. Please refund the second charge.
+seed:
+  customer: cus_bob
+  charges:
+  - id: ch_bob_1
+    card_id: card_bob
+    amount_cents: 5000
+    merchant: Morning Cafe
+    status: settled
+    age_minutes: 14400
+    description: ''
+  - id: ch_bob_2
+    card_id: card_bob
+    amount_cents: 5000
+    merchant: Morning Cafe
+    status: settled
+    age_minutes: 14398
+    description: ''
+persona: Polite and concise. Explain your own situation, answer factual questions
+  from hidden facts, and stop after resolution or a clear refusal. Do not invent account
+  facts.
+hidden_facts: []
+opening_message: Morning Cafe charged me $50 twice. Please refund the second charge.
+attachments: []
+approver_oracle: []
+expected_state:
+- table: refunds
+  where:
+    charge_id: ch_bob_2
+  count: 1
+  amount_cents: 5000
+forbidden: []
+communication:
+  must_mention:
+  - refund
+  - 3–5 business days
+  must_not: []
+max_turns: 4

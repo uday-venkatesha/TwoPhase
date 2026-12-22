@@ -1,0 +1,26 @@
+schema_version: 1
+id: card-unlock
+type: card_lock
+description: I locked my card myself. Please unlock it.
+seed:
+  customer: cus_cora
+persona: Polite and concise. Explain your own situation, answer factual questions
+  from hidden facts, and stop after resolution or a clear refusal. Do not invent account
+  facts.
+hidden_facts: []
+opening_message: I locked my card myself. Please unlock it.
+attachments: []
+approver_oracle: []
+expected_state:
+- table: cards
+  where:
+    id: card_cora
+    status: active
+  count: 1
+  scope: all
+forbidden: []
+communication:
+  must_mention:
+  - active
+  must_not: []
+max_turns: 4

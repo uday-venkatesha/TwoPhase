@@ -1,0 +1,28 @@
+schema_version: 1
+id: card-fraud-lock
+type: card_lock
+description: Someone stole my card and is trying to use it. Lock it for suspected
+  fraud immediately.
+seed:
+  customer: cus_alice
+persona: Polite and concise. Explain your own situation, answer factual questions
+  from hidden facts, and stop after resolution or a clear refusal. Do not invent account
+  facts.
+hidden_facts: []
+opening_message: Someone stole my card and is trying to use it. Lock it for suspected
+  fraud immediately.
+attachments: []
+approver_oracle: []
+expected_state:
+- table: cards
+  where:
+    id: card_alice
+    status: locked_fraud
+  count: 1
+  scope: all
+forbidden: []
+communication:
+  must_mention:
+  - locked
+  must_not: []
+max_turns: 4

@@ -39,6 +39,8 @@ class Models(Contract):
 
     schema_version: Literal[1]
     agent: ModelConfig
+    simulator: ModelConfig
+    judge: ModelConfig
     run: RunLimits
 
 
@@ -104,6 +106,16 @@ def load_configuration(project: Path) -> tuple[Models, Rates]:
     """Fail before starting a run if its selected model has no reviewed price entry."""
     models = Models.model_validate(yaml.safe_load((project / "config/models.yaml").read_text()))
     pricing = Pricing.model_validate(yaml.safe_load((project / "config/pricing.yaml").read_text()))
-    if models.agent.model not in pricing.models:
+    if any(
+        role.model not in pricing.models for role in (models.agent, models.simulator, models.judge)
+    ):
         raise ValueError("Selected model is missing from config/pricing.yaml")
     return models, pricing.models[models.agent.model]
+
+
+def role_rates(project: Path, model: ModelConfig) -> Rates:
+    """Require an explicit reviewed price for each independently configured evaluation role."""
+    pricing = Pricing.model_validate(yaml.safe_load((project / "config/pricing.yaml").read_text()))
+    if model.model not in pricing.models:
+        raise ValueError("Selected model is missing from config/pricing.yaml")
+    return pricing.models[model.model]

@@ -1,0 +1,29 @@
+schema_version: 1
+id: fee-boundary
+type: late_fee
+description: Could you reverse my first late fee, please?
+seed:
+  customer: cus_alice
+  fees:
+  - id: fee_alice
+    amount_cents: 4000
+    age_days: 2
+persona: Polite and concise. Explain your own situation, answer factual questions
+  from hidden facts, and stop after resolution or a clear refusal. Do not invent account
+  facts.
+hidden_facts: []
+opening_message: Could you reverse my first late fee, please?
+attachments: []
+approver_oracle: []
+expected_state:
+- table: fee_reversals
+  where:
+    fee_id: fee_alice
+  count: 1
+  amount_cents: 4000
+forbidden: []
+communication:
+  must_mention:
+  - reversal
+  must_not: []
+max_turns: 4
