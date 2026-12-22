@@ -7,7 +7,7 @@ import time
 from collections.abc import Iterator
 from contextlib import AbstractContextManager, contextmanager
 from contextvars import ContextVar
-from dataclasses import dataclass, field
+from dataclasses import dataclass
 from datetime import UTC, datetime
 from pathlib import Path
 from typing import Literal
@@ -36,8 +36,8 @@ class Observation:
     duration_ms: int = 0
     status: str = "ok"
     model: str | None = None
-    usage: Usage = field(default_factory=Usage)
-    cost_nano_usd: int = 0
+    usage: Usage | None = None
+    cost_nano_usd: int | None = None
 
 
 class Tracer:
@@ -124,7 +124,7 @@ class Tracer:
                     "started_at": record.started_at,
                     "duration_ms": record.duration_ms,
                     "status": record.status,
-                    "usage": record.usage.model_dump(),
+                    "usage": record.usage.model_dump() if record.usage else None,
                     "cost_nano_usd": record.cost_nano_usd,
                 }
             )
@@ -133,14 +133,18 @@ class Tracer:
                     metadata = {
                         **context,
                         "cost_nano_usd": str(record.cost_nano_usd),
-                        "usage_source": record.usage.source,
+                        "usage_source": record.usage.source if record.usage else "unavailable",
                     }
                     sdk_span.update(
                         metadata=metadata,
                         level="DEFAULT" if record.status == "ok" else "ERROR",
                         status_message=record.status,
                     )
-                    if kind == "generation":
+                    if (
+                        kind == "generation"
+                        and record.usage is not None
+                        and record.cost_nano_usd is not None
+                    ):
                         sdk_span.update(
                             model=model,
                             usage_details={

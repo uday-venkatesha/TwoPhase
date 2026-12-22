@@ -1,0 +1,142 @@
+# Optional, independent local tracing stack. No inference gateway is needed: Relay
+# calls OpenAI directly. Image digests were verified on 2026-12-21 (ADR-0011).
+services:
+  lf-worker:
+    image: docker.langfuse.com/langfuse/langfuse-worker:4.101.0@sha256:870d9eda1a14f7667a13c2078a966a5968e932ac156f23651737d488a7729a85
+    profiles: [observability]
+    depends_on: &dependencies
+      lf-postgres: {condition: service_healthy}
+      lf-clickhouse: {condition: service_healthy}
+      lf-minio: {condition: service_healthy}
+      lf-redis: {condition: service_healthy}
+    environment: &environment
+      DATABASE_URL: ${LF_DATABASE_URL:?}
+      NEXTAUTH_URL: http://127.0.0.1:53000
+      SALT: ${LF_SALT:?}
+      ENCRYPTION_KEY: ${LF_ENCRYPTION_KEY:?}
+      TELEMETRY_ENABLED: "false"
+      CLICKHOUSE_MIGRATION_URL: clickhouse://lf-clickhouse:9000
+      CLICKHOUSE_URL: http://lf-clickhouse:8123
+      CLICKHOUSE_USER: langfuse
+      CLICKHOUSE_PASSWORD: ${LF_CLICKHOUSE_PASSWORD:?}
+      CLICKHOUSE_CLUSTER_ENABLED: "false"
+      REDIS_HOST: lf-redis
+      REDIS_PORT: "6379"
+      REDIS_AUTH: ${LF_REDIS_PASSWORD:?}
+      LANGFUSE_S3_EVENT_UPLOAD_BUCKET: langfuse
+      LANGFUSE_S3_EVENT_UPLOAD_REGION: auto
+      LANGFUSE_S3_EVENT_UPLOAD_ACCESS_KEY_ID: langfuse
+      LANGFUSE_S3_EVENT_UPLOAD_SECRET_ACCESS_KEY: ${LF_MINIO_PASSWORD:?}
+      LANGFUSE_S3_EVENT_UPLOAD_ENDPOINT: http://lf-minio:9000
+      LANGFUSE_S3_EVENT_UPLOAD_FORCE_PATH_STYLE: "true"
+      LANGFUSE_S3_EVENT_UPLOAD_PREFIX: events/
+      LANGFUSE_S3_MEDIA_UPLOAD_BUCKET: langfuse
+      LANGFUSE_S3_MEDIA_UPLOAD_REGION: auto
+      LANGFUSE_S3_MEDIA_UPLOAD_ACCESS_KEY_ID: langfuse
+      LANGFUSE_S3_MEDIA_UPLOAD_SECRET_ACCESS_KEY: ${LF_MINIO_PASSWORD:?}
+      LANGFUSE_S3_MEDIA_UPLOAD_ENDPOINT: http://lf-minio:9000
+      LANGFUSE_S3_MEDIA_UPLOAD_FORCE_PATH_STYLE: "true"
+      LANGFUSE_S3_MEDIA_UPLOAD_PREFIX: media/
+      LANGFUSE_AI_GATEWAY_ENABLED: "false"
+      LANGFUSE_IN_APP_AGENT_ENABLED: "false"
+    healthcheck:
+      test: [CMD, node, -e, "fetch('http://127.0.0.1:3030/api/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
+      interval: 10s
+      timeout: 5s
+      retries: 30
+      start_period: 120s
+
+  lf-web:
+    image: docker.langfuse.com/langfuse/langfuse:4.101.0@sha256:4992628a2ba61e49224819c66a7de2aac7a0c7255ee51e1023ee492480ca0a47
+    profiles: [observability]
+    depends_on: *dependencies
+    ports: ["127.0.0.1:53000:3000"]
+    environment:
+      <<: *environment
+      NEXTAUTH_SECRET: ${LF_NEXTAUTH_SECRET:?}
+      LANGFUSE_S3_MEDIA_UPLOAD_ENDPOINT: http://127.0.0.1:59000
+      LANGFUSE_S3_MEDIA_UPLOAD_INTERNAL_ENDPOINT: http://lf-minio:9000
+      LANGFUSE_INIT_ORG_ID: relay-local
+      LANGFUSE_INIT_ORG_NAME: Relay local
+      LANGFUSE_INIT_PROJECT_ID: relay-local
+      LANGFUSE_INIT_PROJECT_NAME: Relay local
+      LANGFUSE_INIT_PROJECT_PUBLIC_KEY: ${LANGFUSE_PUBLIC_KEY:?}
+      LANGFUSE_INIT_PROJECT_SECRET_KEY: ${LANGFUSE_SECRET_KEY:?}
+      LANGFUSE_INIT_USER_EMAIL: relay@localhost.test
+      LANGFUSE_INIT_USER_NAME: Relay local developer
+      LANGFUSE_INIT_USER_PASSWORD: ${LF_LOGIN_PASSWORD:?}
+    healthcheck:
+      test: [CMD, node, -e, "fetch('http://127.0.0.1:3000/api/public/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
+      interval: 10s
+      timeout: 5s
+      retries: 30
+      start_period: 120s
+
+  lf-clickhouse:
+    image: clickhouse/clickhouse-server:26.3.62.3@sha256:de3e47c64078aa196dae2349e048fc98ba81947f651f5c20e06e46baea8ae40a
+    profiles: [observability]
+    user: "101:101"
+    environment:
+      CLICKHOUSE_DB: default
+      CLICKHOUSE_USER: langfuse
+      CLICKHOUSE_PASSWORD: ${LF_CLICKHOUSE_PASSWORD:?}
+    volumes:
+      - lf-clickhouse-data:/var/lib/clickhouse
+      - lf-clickhouse-logs:/var/log/clickhouse-server
+    healthcheck:
+      test: [CMD, wget, --no-verbose, --tries=1, --spider, "http://127.0.0.1:8123/ping"]
+      interval: 5s
+      timeout: 5s
+      retries: 30
+
+  lf-minio:
+    image: cgr.dev/chainguard/minio:latest@sha256:bfa661bc333439608b9b8c84e97db9c9129345c03f200de971f75ab80f97f01b
+    profiles: [observability]
+    entrypoint: sh
+    command: -c 'mkdir -p /data/langfuse && minio server --address ":9000" --console-address ":9001" /data'
+    environment:
+      MINIO_ROOT_USER: langfuse
+      MINIO_ROOT_PASSWORD: ${LF_MINIO_PASSWORD:?}
+    ports: ["127.0.0.1:59000:9000"]
+    volumes: ["lf-minio-data:/data"]
+    healthcheck:
+      test: [CMD, mc, ready, local]
+      interval: 5s
+      timeout: 5s
+      retries: 30
+
+  lf-redis:
+    image: redis:7.4.12-bookworm@sha256:6b645a37f49b0546582468706b32e71a8b7fbb5ba4583d0f9e27a8004716b738
+    profiles: [observability]
+    environment:
+      REDISCLI_AUTH: ${LF_REDIS_PASSWORD:?}
+    command: [redis-server, --requirepass, "${LF_REDIS_PASSWORD:?}", --maxmemory-policy, noeviction, --appendonly, "yes"]
+    volumes: ["lf-redis-data:/data"]
+    healthcheck:
+      test: [CMD, redis-cli, ping]
+      interval: 5s
+      timeout: 5s
+      retries: 30
+
+  lf-postgres:
+    image: postgres:17.12-trixie@sha256:1b1eb5b6a5814539681da4115da7c68dba070af277f94e0a771b05d3b2ff4b3a
+    profiles: [observability]
+    environment:
+      POSTGRES_DB: langfuse
+      POSTGRES_USER: langfuse
+      POSTGRES_PASSWORD: ${LF_POSTGRES_PASSWORD:?}
+      TZ: UTC
+      PGTZ: UTC
+    volumes: ["lf-postgres-data:/var/lib/postgresql/data"]
+    healthcheck:
+      test: [CMD, pg_isready, -U, langfuse, -d, langfuse]
+      interval: 5s
+      timeout: 5s
+      retries: 30
+
+volumes:
+  lf-postgres-data:
+  lf-clickhouse-data:
+  lf-clickhouse-logs:
+  lf-minio-data:
+  lf-redis-data:

@@ -1,5 +1,6 @@
 UV ?= uv
 .DEFAULT_GOAL := check
+OBSERVABILITY = docker compose -p relay-observability --env-file .env.observability -f docker-compose.observability.yml --profile observability
 .PHONY: setup up down check migrate seed test-all model-setup index-policies search-setup mcp inspector
 
 setup:
@@ -45,3 +46,16 @@ mcp:
 inspector:
 	cd tools/inspector && npm ci --ignore-scripts
 	$(UV) run --locked python -m relay.mcp_servers.inspector
+
+.PHONY: observability-setup observability-up observability-down observability-check
+observability-setup:
+	$(UV) run --locked python -m relay.observability.setup
+
+observability-up: observability-setup
+	$(OBSERVABILITY) up -d --wait --wait-timeout 600
+
+observability-down:
+	$(OBSERVABILITY) down
+
+observability-check:
+	$(UV) run --locked --env-file .env.observability python -m relay.observability.smoke

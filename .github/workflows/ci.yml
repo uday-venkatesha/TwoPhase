@@ -52,3 +52,33 @@ jobs:
       - name: Stop infrastructure
         if: always()
         run: make down
+
+  observability:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    defaults:
+      run:
+        working-directory: relay
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          version: "0.14.0"
+          working-directory: relay
+          enable-cache: true
+          cache-dependency-glob: uv.lock
+      - name: Install locked dependencies
+        run: |
+          uv sync --locked
+          cp .env.example .env
+      - name: Start the optional local trace stack
+        run: make observability-up
+      - name: Verify real SDK export and server readback
+        run: make observability-check
+      - name: Show service state on failure
+        if: failure()
+        # Container logs can contain bootstrap credentials; never publish them.
+        run: docker compose -p relay-observability --env-file .env.observability -f docker-compose.observability.yml --profile observability ps --all
+      - name: Stop trace services
+        if: always()
+        run: make observability-down

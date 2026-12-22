@@ -12,6 +12,7 @@ from pydantic import ValidationError
 from relay.llm.client import FakeLLM, ManagedLLM, OpenAIBackend, retry_delay, text_reply
 from relay.llm.config import load_configuration
 from relay.llm.types import ModelError, ModelRequest, ToolDefinition, Usage
+from relay.observability.tracing import Tracer
 
 PROJECT = Path(__file__).resolve().parents[2]
 
@@ -99,6 +100,7 @@ async def test_real_sdk_request_and_usage_with_mock_http() -> None:
     """Check actual SDK serialization, transient retries and parsed structured tool calls."""
     models, rates = load_configuration(PROJECT)
     seen, sleeps = [], []
+    tracer = Tracer()
 
     async def sleep(delay):
         sleeps.append(delay)
@@ -116,7 +118,8 @@ async def test_real_sdk_request_and_usage_with_mock_http() -> None:
             managed = ManagedLLM(
                 OpenAIBackend(client, models.agent), models.agent, rates, sleep=sleep
             )
-            result = await managed.generate(request())
+            with tracer.run(thread_id="thr_retry", run_id="run_retry", sandbox_id="sbx_retry"):
+                result = await managed.generate(request(), tracer=tracer)
     assert len(seen) == 2 and 2.0 in sleeps
     assert "temperature" not in seen[0]
     assert seen[0]["store"] is False and seen[0]["max_output_tokens"] == 4096
@@ -124,6 +127,10 @@ async def test_real_sdk_request_and_usage_with_mock_http() -> None:
     assert result.calls[0].name == "list_charges"
     assert result.usage.input_tokens == 100 and result.usage.cached_input_tokens == 40
     assert result.cost_nano_usd == 162000
+    attempts = [row for row in tracer.records if row["kind"] == "generation"]
+    assert [row["status"] for row in attempts] == ["RetryableModelError", "ok"]
+    assert attempts[0]["usage"] is None and attempts[0]["cost_nano_usd"] is None
+    assert attempts[1]["cost_nano_usd"] == 162000
 
 
 @pytest.mark.asyncio
@@ -132,6 +139,7 @@ async def test_real_sdk_request_and_usage_with_mock_http() -> None:
     [
         payload(status="incomplete"),
         payload(usage=None),
+        payload(output=[]),
         payload(
             output=[
                 {
@@ -196,3 +204,33 @@ def test_retry_after_parsing_is_bounded() -> None:
     assert retry_delay("3") == 3 and retry_delay("999999") == 120
     assert retry_delay("Wed, 21 Oct 2015 07:28:00 GMT") == 0
     assert retry_delay("broken") is None
+    assert retry_delay("nan") is None and retry_delay("inf") is None
+
+
+@pytest.mark.asyncio
+async def test_transient_attempts_are_finite_and_oversized_input_never_sends() -> None:
+    """Persistent server failure uses the configured attempt count; size rejection spends nothing."""
+    models, rates = load_configuration(PROJECT)
+    seen = []
+
+    async def no_wait(delay):
+        pass
+
+    def handler(wire):
+        seen.append(wire)
+        return httpx2.Response(503, json={"error": {"message": "unavailable"}})
+
+    async with httpx2.AsyncClient(transport=httpx2.MockTransport(handler)) as http:
+        async with AsyncOpenAI(api_key="fake-test-key", http_client=http, max_retries=0) as client:
+            managed = ManagedLLM(
+                OpenAIBackend(client, models.agent), models.agent, rates, sleep=no_wait
+            )
+            with pytest.raises(ModelError, match="attempts exhausted"):
+                await managed.generate(request())
+            assert len(seen) == models.agent.max_attempts
+            oversized = request().model_copy(
+                update={"instructions": "x" * models.agent.max_input_bytes}
+            )
+            with pytest.raises(ModelError, match="input size"):
+                await managed.generate(oversized)
+            assert len(seen) == models.agent.max_attempts

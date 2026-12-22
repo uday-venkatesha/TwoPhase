@@ -2,9 +2,11 @@
 
 import asyncio
 import json
+import math
 import random
 import time
 from collections.abc import Awaitable, Callable, Sequence
+from contextlib import nullcontext
 from datetime import UTC, datetime
 from email.utils import parsedate_to_datetime
 from typing import Protocol, cast
@@ -23,6 +25,7 @@ from relay.llm.types import (
     ToolCall,
     Usage,
 )
+from relay.observability.tracing import Tracer
 
 _OBJECT = TypeAdapter(JsonObject)
 
@@ -40,7 +43,8 @@ def retry_delay(value: str | None) -> float | None:
     if value is None:
         return None
     try:
-        return max(0.0, min(float(value), 120.0))
+        seconds = float(value)
+        return max(0.0, min(seconds, 120.0)) if math.isfinite(seconds) else None
     except ValueError:
         try:
             return max(
@@ -113,6 +117,8 @@ class OpenAIBackend:
                 raise ModelError("Model refused this request; no tools executed")
         if len({call.call_id for call in calls}) != len(calls):
             raise ModelError("Model returned duplicate call identifiers")
+        if not calls and not response.output_text.strip():
+            raise ModelError("Model returned no usable text or tool calls")
         details = response.usage.input_tokens_details
         writes = details.cache_write_tokens_details
         if details.cache_write_tokens and (
@@ -216,7 +222,7 @@ class ManagedLLM:
         self._pace = asyncio.Lock()
         self._next_request = 0.0
 
-    async def generate(self, request: ModelRequest) -> ModelReply:
+    async def generate(self, request: ModelRequest, *, tracer: Tracer | None = None) -> ModelReply:
         """Bound input size and retry only explicitly transient errors, never cancellations."""
         if len(request.model_dump_json().encode()) > self.config.max_input_bytes:
             raise ModelError("Conversation exceeds configured input size; start a new thread")
@@ -226,10 +232,24 @@ class ManagedLLM:
                     await self.sleep(max(0.0, self._next_request - time.monotonic()))
                     self._next_request = time.monotonic() + 60 / self.config.requests_per_minute
                 try:
-                    async with asyncio.timeout(self.config.timeout_seconds):
-                        result = await self.backend.generate(request)
-                    result.cost_nano_usd = self.rates.cost(result.usage)
-                    return result
+                    context = (
+                        tracer.span(
+                            "llm.attempt",
+                            kind="generation",
+                            model="FakeLLM"
+                            if isinstance(self.backend, FakeLLM)
+                            else self.config.model,
+                        )
+                        if tracer
+                        else nullcontext()
+                    )
+                    with context as span:
+                        async with asyncio.timeout(self.config.timeout_seconds):
+                            result = await self.backend.generate(request)
+                        result.cost_nano_usd = self.rates.cost(result.usage)
+                        if span is not None:
+                            span.usage, span.cost_nano_usd = result.usage, result.cost_nano_usd
+                        return result
                 except (RetryableModelError, TimeoutError) as exc:
                     if attempt + 1 == self.config.max_attempts:
                         raise ModelError(

@@ -29,6 +29,8 @@ def log_stream() -> Iterator[io.StringIO]:
         redis_url=SecretStr("redis://:redis-only-secret@localhost/0"),
         log_level="INFO",
         internal_service_token=SecretStr("local-service-test-secret-32-characters"),
+        openai_api_key=SecretStr("provider-private-example"),
+        langfuse_secret_key=SecretStr("tracing-private-example"),
     )
     clear_contextvars()
     configure_logging(settings, stream=stream, sensitive_values=("bare-provider-secret",))
@@ -39,6 +41,13 @@ def log_stream() -> Iterator[io.StringIO]:
         root.handlers = previous_handlers
         root.setLevel(previous_level)
         structlog.configure(**previous_config)
+
+
+def test_model_and_tracing_credentials_are_redacted(log_stream):
+    """Even bare configured credentials are removed before JSON rendering."""
+    structlog.get_logger().info("provider-private-example tracing-private-example")
+    assert "provider-private-example" not in log_stream.getvalue()
+    assert "tracing-private-example" not in log_stream.getvalue()
 
 
 def test_json_has_utc_time_and_correlation(log_stream: io.StringIO) -> None:

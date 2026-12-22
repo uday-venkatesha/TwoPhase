@@ -145,6 +145,79 @@ async def test_scope_injection_and_foreign_thread_cannot_run_tools(tmp_path) -> 
             assert field not in schemas
 
 
+async def test_actual_cli_can_be_killed_and_reopened(tmp_path) -> None:
+    """Kill the interactive CLI after its first turn, then finish in a new CLI process."""
+    async with environment(tmp_path) as (settings, store, thread, _, _, _):
+        env = {
+            **os.environ,
+            "APP_ENV": "test",
+            "PROJECT_DIR": str(PROJECT),
+            "DATABASE_URL": settings.database_url.get_secret_value(),
+            "REDIS_URL": settings.redis_url.get_secret_value(),
+            "INTERNAL_SERVICE_TOKEN": settings.internal_service_token.get_secret_value(),
+            "MCP_CUSTOMERS_URL": settings.mcp_customers_url,
+            "MCP_PAYMENTS_URL": settings.mcp_payments_url,
+            "MCP_POLICIES_URL": settings.mcp_policies_url,
+            "OPENAI_API_KEY": "",
+            "LANGFUSE_PUBLIC_KEY": "",
+            "LANGFUSE_SECRET_KEY": "",
+            "TRACE_DIR": str(settings.trace_dir),
+        }
+        command = [
+            sys.executable,
+            "-m",
+            "relay.agent.cli",
+            "chat",
+            "--fake",
+            "--as",
+            "cus_alice",
+            "--thread",
+            thread.id,
+        ]
+        child = await asyncio.create_subprocess_exec(
+            *command,
+            env=env,
+            stdin=asyncio.subprocess.PIPE,
+            stdout=asyncio.subprocess.PIPE,
+            stderr=asyncio.subprocess.PIPE,
+        )
+        transcript = []
+        try:
+            child.stdin.write(b"I was charged twice for $240 at Corner Cafe.\n")
+            await child.stdin.drain()
+            async with asyncio.timeout(30):
+                while True:
+                    line = await child.stdout.readline()
+                    assert line, await child.communicate()
+                    transcript.append(line.decode())
+                    if "Would you like" in line.decode():
+                        break
+            assert await refund_facts(store, thread) == ([], 0)
+            child.kill()
+            assert await child.wait() == -9
+        finally:
+            if child.returncode is None:
+                child.kill()
+            await child.communicate()
+        reopened = await asyncio.create_subprocess_exec(
+            *command,
+            "--message",
+            "Yes, refund the duplicate.",
+            env=env,
+            stdout=asyncio.subprocess.PIPE,
+            stderr=asyncio.subprocess.PIPE,
+        )
+        async with asyncio.timeout(30):
+            stdout, stderr = await reopened.communicate()
+        assert reopened.returncode == 0, stderr.decode()
+        transcript.append(stdout.decode())
+        (tmp_path / "cli-output.txt").write_text("".join(transcript))
+        summary = json.loads(stdout.decode().splitlines()[-1])
+        assert summary["status"] == "complete" and summary["cost_usd"] == "0"
+        refunds, audits = await refund_facts(store, thread)
+        assert len(refunds) == audits == 1 and refunds[0][1] == 24000
+
+
 async def test_killed_process_replays_committed_refund_once(tmp_path) -> None:
     """Kill a child after refund commit but before its node checkpoint, then resume from Postgres."""
     async with environment(tmp_path) as (settings, store, thread, _, _, runner):

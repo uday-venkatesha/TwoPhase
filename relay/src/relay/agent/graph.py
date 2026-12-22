@@ -57,16 +57,16 @@ def build_graph(
                 return stop(
                     state, "The run's model budget was reached. No further actions were run."
                 )
-            with tracer.span("llm.generate", kind="generation", model=llm.config.model) as span:
+            with tracer.span("llm.generate"):
                 reply = await llm.generate(
                     ModelRequest(
                         instructions=instructions,
                         items=state.messages,
                         tools=tools.definitions,
                         sequence=state.model_index,
-                    )
+                    ),
+                    tracer=tracer,
                 )
-                span.usage, span.cost_nano_usd = reply.usage, reply.cost_nano_usd
             usage: dict[str, object] = {
                 "elapsed_ms": state.elapsed_ms + (time.monotonic_ns() - started) // 1000000,
                 "model_index": state.model_index + 1,
