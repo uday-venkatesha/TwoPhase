@@ -2,12 +2,17 @@
 
 This is the full design. `AGENTS.md` has the short version and the rules.
 
-**Current implementation (Phase 4):** a development/test CLI runs the deliberately
+**Current implementation (Phase 5):** a development/test CLI runs the deliberately
 naive two-node `agent → execute → agent` loop against private MCP tools. Each thread
 owns a cloned fictional sandbox and durable Postgres checkpoints. A verified token,
 policy gate, quarantined reader, approvals, workers, customer API and UI remain
 future work. The production design below is not a claim that these protections
 already exist. See [ADR-0010](decisions/0010-naive-agent-and-recovery.md).
+The evaluation harness runs this same graph and real HTTP MCP tools across twenty
+typed tasks with private trial sandboxes. Retrospective database/audit graders and
+a separate communication judge measure outcomes; they do not authorize or block
+actions. Scripted verification and real-model results have separate report pointers.
+See [ADR-0012](decisions/0012-evaluation-evidence-and-baselines.md).
 
 ---
 

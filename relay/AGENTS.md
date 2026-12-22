@@ -167,7 +167,7 @@ These protect real money in a real product. Never weaken them, even to make a te
 
 ## 8. Coding standards
 
-- Python 3.12, managed with `uv`. Type hints everywhere; `mypy --strict` on `src/`.
+- Python 3.12, managed with `uv`. Type hints everywhere; `mypy --strict` on `src/` and `evals/`.
 - `ruff` for lint and format. `pytest` for tests.
 - Async I/O for anything that waits on the network or the database.
 - Layering: routes call services; services call repositories; nothing in a route
@@ -234,7 +234,7 @@ or source. Known traps:
 
 ## 12. Commands
 
-Available after Phase 4 implementation, from either Git's root or `relay/`:
+Available after Phase 5 implementation, from either Git's root or `relay/`:
 
 ```
 make setup        # install locked Python deps and pre-commit hooks; create .env if absent
@@ -250,6 +250,7 @@ make inspector    # pinned developer UI; requires Node 24.22.1 and npm 11.19.1
 make observability-up     # optional independent Langfuse stack; adequate Docker resources required
 make observability-check  # export synthetic spans and require server readback
 make observability-down   # stop only the optional tracing stack, retaining volumes
+make eval CONFIG=naive TRIALS=4 # free scripted harness verification; BACKEND=openai for paid measurement
 ```
 
 From `relay/`, `uv run --locked relay chat --as cus_alice --fake` runs the scripted
@@ -263,7 +264,6 @@ Planned targets, introduced only when their phase needs them:
 ```
 make dev          # API + worker + MCP servers with reload
 make web          # frontend dev server
-make eval         # run evals: CONFIG=full TRIALS=4 TASKS=all
 make attack       # run the prompt-injection suite
 make loadtest     # 100 virtual users against FakeLLM
 ```
@@ -274,6 +274,10 @@ uses JavaScript dependencies; product frontend dependencies arrive in Phase 12.
 `make model-setup` and `make index-policies` run search setup's individual steps.
 The optional Langfuse Compose profile is separate from ordinary `make up`; see
 ADR-0011 for pins, credentials and resource constraints. Keep this list accurate.
+Phase 5 starts private temporary MCP servers automatically. `TASKS=smoke TRIALS=1`
+runs the eight-task fake CI gate. Only `CONFIG=naive` exists; its diagnostic policy
+grader does not enforce a gate. Fake reports use `latest-fake.json`, never real
+`latest.json`. See ADR-0012 before interpreting task success versus policy compliance.
 
 ---
 

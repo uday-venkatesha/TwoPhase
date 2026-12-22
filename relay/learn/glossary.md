@@ -163,3 +163,25 @@ Plain-language definitions, added as each phase introduces new terms. Alphabetic
 - **Headless initialization**: creating a local service account and project from settings instead of browser clicks.
 - **Compose profile**: a named group of optional Docker services.
 - **SIGKILL**: an immediate process termination that does not allow application cleanup.
+
+## Added in Phase 5
+
+- **Evaluation harness**: the program that runs repeatable tasks and measures their outcomes.
+- **Task / trial**: one customer story and its expected outcome / one attempt at that story.
+- **Grader**: code or a separate model that checks an outcome against explicit criteria.
+- **pass^k**: an estimate that all k attempts at a task succeed, averaged across tasks.
+- **pass@k**: the different, at-least-one-success measurement; it is not used here.
+- **Fixture overlay**: a controlled change to a private trial's starting data.
+- **Snapshot / delta**: saved database facts at one point / the changes between two such points.
+- **Customer simulator**: a model or fixed script playing the customer from limited knowledge.
+- **Communication judge**: a separate model checking language, promises and disclosures.
+- **Oracle**: a hypothetical correct human decision, which is not itself a recorded approval.
+- **Provenance**: the code version, configuration and inputs behind a measured result.
+- **Baseline / regression**: a saved comparison point / a later result that falls below it.
+- **Denominator**: the total count used to calculate a rate, including failed attempts here.
+- **Percentile / nearest rank**: a point in an ordered sample / selecting that point by rounding its rank upward.
+- **p50 / p95**: durations at or below which at least 50 / 95 percent of the measured samples fall.
+- **Retrospective check**: a check used to measure an action after observing it, without authorizing it.
+- **Observed budget**: a limit based on received usage, which cannot cap unknown or in-flight provider bills.
+- **Atomic file replacement**: publishing a complete file by replacing its name in one filesystem operation.
+- **Rule/action pair**: one policy rule violated by one action; the same action can violate several rules.

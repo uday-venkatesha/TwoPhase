@@ -5,9 +5,9 @@ read when starting a new session.
 
 ## Current status
 
-- **Current phase:** 4 — Naive agent (implementation and CI verified; paid/visual acceptance pending)
-- **Last merged phase:** 3 — MCP servers, PR #4; Inspector screenshot carried forward explicitly.
-- **Next step:** finish Phase 4 acceptance/review; do not start Phase 5 until requested.
+- **Current phase:** 5 — Eval harness (implementation and scripted acceptance verified; real baseline pending)
+- **Last merged phase:** 4 — Naive agent, PR #5; paid/visual gaps carried forward on the owner's explicit next-phase instruction.
+- **Next step:** review Phase 5; run the paid baseline when a private API key is available. Do not start Phase 6 until requested.
 
 ## Phase log
 
@@ -17,8 +17,8 @@ read when starting a new session.
 | 1 Data and policies | merged | [#2](https://github.com/uday-venkatesha/TwoPhase/pull/2) | [Guide](../learn/phase-01-data-and-policies.md) | 54 tests at phase completion; repeated migration/seed and clean setup passed |
 | 2 Domain services | merged | [#3](https://github.com/uday-venkatesha/TwoPhase/pull/3) | [Guide](../learn/phase-02-domain-services.md) | 124 tests at completion; seven concurrency scenarios; fresh setup and migration round trip pass |
 | 3 MCP servers | merged; screenshot carried forward | [#4](https://github.com/uday-venkatesha/TwoPhase/pull/4) | [Guide](../learn/phase-03-mcp-servers.md) | 158 tests; all fifteen tools over HTTP; Inspector CLI passes; visual acceptance remains open |
-| 4 Naive agent | implementation verified; paid/visual acceptance pending | [draft #5](https://github.com/uday-venkatesha/TwoPhase/pull/5) | [Guide](../learn/phase-04-naive-agent.md) | 186 tests; actual CLI restart and post-commit crash recovery; live Langfuse ingestion/readback passes in CI |
-| 5 Eval harness | not started | | | |
+| 4 Naive agent | merged; paid/visual gaps carried forward | [#5](https://github.com/uday-venkatesha/TwoPhase/pull/5) | [Guide](../learn/phase-04-naive-agent.md) | 186 tests; actual CLI restart and post-commit crash recovery; live Langfuse ingestion/readback passes in CI |
+| 5 Eval harness | implementation and scripted acceptance verified; real baseline pending | pending PR | [Guide](../learn/phase-05-eval-harness.md) | 223 tests; 20 tasks × 4 fake trials; separate state, policy and communication evidence |
 | 6 Policy gate | not started | | | |
 | 7 Human approval | not started | | | |
 | 8 Injection defences | not started | | | |
@@ -40,6 +40,27 @@ Copy numbers here only from saved reports, with the report path.
 | gate | | | | | | |
 | gate_hitl | | | | | | |
 | full | | | | | | |
+
+The table above is reserved for real-model measurements. `OPENAI_API_KEY` remains
+absent; no paid baseline has been inferred from fake runs.
+
+### Scripted harness verification only
+
+Copied from [saved summary](../evals/results/2026-12-22T08-03-40_naive_fake_n4_a6e2c040/summary.json)
+and [report](../evals/results/2026-12-22T08-03-40_naive_fake_n4_a6e2c040/report.md),
+implementation `33d6ded8a7a4769699535646335117abe809b764`, clean checkout at run start:
+
+| Backend / config | Tasks × trials | pass^1 | pass^4 | Task / compliant successes | Attempted / blocked / executed rule-action violations | Agent p50 / p95 | Agent / simulator / judge USD per trial |
+|---|---|---|---|---|---|---|---|
+| FakeLLM / naive | 20 × 4 | 1 | 1 | 80 / 48 | 128 / 76 / 52 | 107 / 187 ms | 0 / 0 / 0 |
+
+These are scripted plumbing measurements, not model quality or paid-model latency.
+Thirty-two trials executed at least one policy-violating action; a single action can
+violate multiple rules. All requested scripted database outcomes passed, while the
+naive graph's missing confirmations/approvals remain visible. Fake communication
+checks passed 80/80 and are labeled scripted, not an LLM judge score. Simulator time
+totaled 3 ms; judge time rounded to 0 ms. Timing excludes both from agent latency.
+Approvals, human wait and TTFT are null. No unknown-charge attempts occurred.
 
 ## Decisions
 
@@ -66,6 +87,8 @@ Link ADRs in `docs/decisions/`.
   isolated local baseline, trusted thread ownership, synchronous checkpoints and replay keys.
 - [ADR-0011: Model boundary and tracing](decisions/0011-model-boundary-and-tracing.md):
   bounded Responses calls, actual usage accounting, payload-free traces and optional local Langfuse.
+- [ADR-0012: Evaluation evidence and baselines](decisions/0012-evaluation-evidence-and-baselines.md):
+  independent state/audit grading, private trials, shared role limits and separate fake/real reports.
 
 ## Phase 0 delivered
 
@@ -166,7 +189,8 @@ for implementation commit `d783c1f`; the PR checks also verify subsequent docume
   arrive with their owning features; the customer API and product UI remain planned.
 - Logs redact configured secrets and common credential/card patterns, not every
   possible encoded secret. Local sample database credentials are development defaults.
-  No eval or load-test numbers have been measured; the results table stays empty.
+  No real-model eval or load-test numbers have been measured. Only the explicitly
+  separated Phase 5 scripted harness report has measured evaluation-pipeline values.
 
 ## Phase 3 implementation verified
 
@@ -228,4 +252,35 @@ for implementation commit `d783c1f`; the PR checks also verify subsequent docume
   preserve actual output. [Application and observability CI passed](https://github.com/uday-venkatesha/TwoPhase/actions/runs/50997632254)
   after correcting the container bind address; the PR run passed too. Final-head
   checks include the subsequent generated-URL correction. Real-model and visual
-  acceptance remain open. Phase 5 has not started.
+  acceptance remain open and were carried forward when the owner requested Phase 5.
+
+## Phase 5 implementation verified
+
+- Twenty strict YAML tasks, four per problem type, including seven ineligible requests
+  requiring refusal/escalation, a human request and declined consent. Separate fake
+  scripts cannot derive agent behavior from expected-state answers. Duplicate YAML
+  keys, aliases, typo fields, invalid amounts and foreign fixture targets are rejected.
+- Atomic owned fixture overlays, a separate sandbox/thread per trial, and the same
+  naive AgentRunner with authenticated real HTTP MCP tools. Ephemeral loopback servers
+  close after the suite. All 80 acceptance sandboxes have distinct IDs and were deleted.
+- Independent exact-count/amount graders reject unexpected writes, altered history,
+  missing audits and foreign mutations. Retrospective policy observations reconcile
+  against committed action receipts; a lost response still counts an executed action.
+  Missing coverage fails a trial. Grading never blocks a naive tool call.
+- Typed customer simulator and separate communication judge use relay.llm. Prompts
+  exclude grading answers; all roles share per-model limits and record separate
+  timing, usage and cost. Structured proposal-ID confirmation and oracle contracts
+  are tested independently; naive has no durable confirmation/approval adapter.
+- Bounded concurrency, turns, conversation deadline and observed budgets; failed
+  trials remain in the denominator. Exact combinatorial pass^k, nearest-rank latency,
+  private JSONL/JSON/Markdown artifacts and full version/config provenance. Unknown
+  provider charges stay explicit; a failed fake attempt remains free.
+- `make check`: Ruff, 109 formatted files, strict mypy on 74 source files and 155 unit
+  tests. `make test-all`: **223 passed** (155 unit, 51 integration, 17 concurrency/HTTP).
+  New tests cover isolated simultaneous trials, rollback, lost reply/replay, timeout
+  cleanup, judge failure, forbidden actions, threshold edges and report regression.
+- Eight-task fake CI smoke passes at pass^1=1 with zero executed violations. The full
+  80-trial report deliberately retains naive violations. Attack smoke remains Phase 8.
+- [Verification output](verification/phase-05.md) records commands, actual errors and
+  evidence. Pins and the database schema are unchanged. The real-model baseline,
+  Phase 4 paid chat and earlier browser screenshots remain pending; Phase 6 is not started.

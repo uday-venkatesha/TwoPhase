@@ -17,6 +17,7 @@ older guide and add a "Changed in phase NN" note.
 | 2 | [Domain services](phase-02-domain-services.md) | Transactions, races, row locks, durable retry keys, audit events and business rules |
 | 3 | [MCP servers](phase-03-mcp-servers.md) | Private protocols, strict tool contracts, service credentials and hybrid handbook search |
 | 4 | [Naive agent](phase-04-naive-agent.md) | Model requests, tool proposals, graphs, checkpoints, restart recovery, token costs and traces |
+| 5 | [Eval harness](phase-05-eval-harness.md) | Repeated trials, pass^k, independent grading, isolated sandboxes and honest baseline reports |
 
 Running list of terms: [`glossary.md`](glossary.md)
 
