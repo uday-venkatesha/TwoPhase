@@ -4,6 +4,8 @@ Verified December 22, 2026 UTC. The saved four-trial acceptance run began from c
 implementation commit `33d6ded8a7a4769699535646335117abe809b764` on `phase/05-eval-harness`.
 No package versions, lockfile or database schema changed. Python 3.12.16, uv 0.14.0,
 OpenAI 3.74.1, LangGraph 1.3.5, Langfuse 5.3.0 and MCP 2.4.0 remain pinned.
+The [draft Phase 5 PR](https://github.com/uday-venkatesha/TwoPhase/pull/6) exposes its
+[application and live-observability checks](https://github.com/uday-venkatesha/TwoPhase/pull/6/checks).
 
 ## Checks
 

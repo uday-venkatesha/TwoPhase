@@ -18,7 +18,7 @@ read when starting a new session.
 | 2 Domain services | merged | [#3](https://github.com/uday-venkatesha/TwoPhase/pull/3) | [Guide](../learn/phase-02-domain-services.md) | 124 tests at completion; seven concurrency scenarios; fresh setup and migration round trip pass |
 | 3 MCP servers | merged; screenshot carried forward | [#4](https://github.com/uday-venkatesha/TwoPhase/pull/4) | [Guide](../learn/phase-03-mcp-servers.md) | 158 tests; all fifteen tools over HTTP; Inspector CLI passes; visual acceptance remains open |
 | 4 Naive agent | merged; paid/visual gaps carried forward | [#5](https://github.com/uday-venkatesha/TwoPhase/pull/5) | [Guide](../learn/phase-04-naive-agent.md) | 186 tests; actual CLI restart and post-commit crash recovery; live Langfuse ingestion/readback passes in CI |
-| 5 Eval harness | implementation and scripted acceptance verified; real baseline pending | pending PR | [Guide](../learn/phase-05-eval-harness.md) | 223 tests; 20 tasks × 4 fake trials; separate state, policy and communication evidence |
+| 5 Eval harness | implementation and scripted acceptance verified; real baseline pending | [draft #6](https://github.com/uday-venkatesha/TwoPhase/pull/6) | [Guide](../learn/phase-05-eval-harness.md) | 223 tests; 20 tasks × 4 fake trials; separate state, policy and communication evidence |
 | 6 Policy gate | not started | | | |
 | 7 Human approval | not started | | | |
 | 8 Injection defences | not started | | | |
@@ -284,3 +284,5 @@ for implementation commit `d783c1f`; the PR checks also verify subsequent docume
 - [Verification output](verification/phase-05.md) records commands, actual errors and
   evidence. Pins and the database schema are unchanged. The real-model baseline,
   Phase 4 paid chat and earlier browser screenshots remain pending; Phase 6 is not started.
+- [PR #6 checks](https://github.com/uday-venkatesha/TwoPhase/pull/6/checks) run application
+  checks, the new evaluation smoke and the existing live observability verification.
