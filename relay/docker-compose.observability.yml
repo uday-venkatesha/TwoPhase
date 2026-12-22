@@ -10,6 +10,9 @@ services:
       lf-minio: {condition: service_healthy}
       lf-redis: {condition: service_healthy}
     environment: &environment
+      # Docker supplies a container hostname; bind all container interfaces so
+      # both loopback probes and private-network callers reach the same server.
+      HOSTNAME: 0.0.0.0
       DATABASE_URL: ${LF_DATABASE_URL:?}
       NEXTAUTH_URL: http://127.0.0.1:53000
       SALT: ${LF_SALT:?}

@@ -114,9 +114,20 @@ real SDK export plus observations-API readback; merely returning HTTP 200 from
 the web server does not pass that check.
 
 [Implementation CI](https://github.com/uday-venkatesha/TwoPhase/actions/runs/50996046366)
-for `b62e7e0`: application checks passed; observability result pending at record creation.
+for `b62e7e0`: application checks passed; observability failed its container health
+probes. Both live Node servers inherited Docker's container hostname, while the
+probes requested loopback. The profile now explicitly binds the servers to
+`0.0.0.0` inside their containers; published host ports remain loopback-only.
+Sanitized failure diagnostics were added and verified locally. A fresh CI run
+must prove server health and ingestion; this first run is not counted as passing.
 The smoke spans are explicitly synthetic and incur zero provider cost. Final
 check status is recorded in the PR after completion.
+
+The initial secret scan flagged the repeated Compose error-message text as a
+generic password. No generated credential was tracked. Required-variable syntax
+was simplified to `${NAME:?}` and only this agent's unmerged phase history was
+rewritten with a local backup and an exact force-with-lease check. Scanning remains
+enabled with no file exclusions or weakened checks.
 
 ## Outstanding acceptance
 

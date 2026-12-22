@@ -17,7 +17,7 @@ read when starting a new session.
 | 1 Data and policies | merged | [#2](https://github.com/uday-venkatesha/TwoPhase/pull/2) | [Guide](../learn/phase-01-data-and-policies.md) | 54 tests at phase completion; repeated migration/seed and clean setup passed |
 | 2 Domain services | merged | [#3](https://github.com/uday-venkatesha/TwoPhase/pull/3) | [Guide](../learn/phase-02-domain-services.md) | 124 tests at completion; seven concurrency scenarios; fresh setup and migration round trip pass |
 | 3 MCP servers | merged; screenshot carried forward | [#4](https://github.com/uday-venkatesha/TwoPhase/pull/4) | [Guide](../learn/phase-03-mcp-servers.md) | 158 tests; all fifteen tools over HTTP; Inspector CLI passes; visual acceptance remains open |
-| 4 Naive agent | implementation verified; paid/visual acceptance pending | pending PR | [Guide](../learn/phase-04-naive-agent.md) | 186 tests; actual CLI restart and post-commit crash recovery; Langfuse CI verification pending |
+| 4 Naive agent | implementation verified; paid/visual acceptance pending | [draft #5](https://github.com/uday-venkatesha/TwoPhase/pull/5) | [Guide](../learn/phase-04-naive-agent.md) | 186 tests; actual CLI restart and post-commit crash recovery; Langfuse CI verification pending |
 | 5 Eval harness | not started | | | |
 | 6 Policy gate | not started | | | |
 | 7 Human approval | not started | | | |

@@ -191,6 +191,7 @@ Linux CI, migration round trip, crash tests and outstanding acceptance items.
 | `Thread has pending work; use --resume before adding a message` | Finish the interrupted node before starting another turn. |
 | `This thread is already running in another process` | Another connection holds the thread lock; let it finish. |
 | `No browser is available` | The connected browser cannot provide the required screenshots; API tests do not replace them. |
+| `container relay-observability-lf-worker-1 is unhealthy` | Docker's hostname made the server bind away from loopback; explicitly binding all container interfaces makes the health probe reachable. Host ports still bind only to local addresses. |
 | `CERTIFICATE_VERIFY_FAILED` during package metadata inspection | System Python lacked the needed CA certificates; using the environment's certifi bundle fixed verification without disabling TLS. |
 
 ## New words
