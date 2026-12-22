@@ -1,5 +1,6 @@
 """Load and validate process settings without creating clients or opening connections."""
 
+from pathlib import Path
 from typing import Literal
 
 from pydantic import PostgresDsn, RedisDsn, SecretStr, TypeAdapter, field_validator
@@ -23,6 +24,28 @@ class Settings(BaseSettings):
     log_level: Literal["DEBUG", "INFO", "WARNING", "ERROR", "CRITICAL"] = "INFO"
     database_url: SecretStr
     redis_url: SecretStr
+    internal_service_token: SecretStr | None = None
+    project_dir: Path = Path(".")
+    embedding_cache_dir: Path = Path(".cache/embeddings")
+
+    @field_validator("internal_service_token", mode="before")
+    @classmethod
+    def validate_service_token(cls, value: object) -> object:
+        """Allow non-server commands without a token, but reject weak configured tokens."""
+        if value is None or value == "":
+            return None
+        raw = value.get_secret_value() if isinstance(value, SecretStr) else value
+        if (
+            not isinstance(raw, str)
+            or not 32 <= len(raw) <= 256
+            or not raw.isascii()
+            or not raw.isprintable()
+            or any(char.isspace() for char in raw)
+        ):
+            raise ValueError(
+                "internal service token must contain 32–256 ASCII characters without spaces"
+            )
+        return value
 
     @field_validator("database_url")
     @classmethod

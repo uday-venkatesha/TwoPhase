@@ -160,6 +160,8 @@ separate order tickets: one customer’s labels must not appear on another’s l
 
 ## Try it yourself
 
+**Changed in phase 03:** setup generates a private service token; run `make search-setup` before the full database tests.
+
 Prerequisites are Git, Make, uv 0.14.0 and running Docker with Compose. Install uv
 using its [versioned installer instructions](https://docs.astral.sh/uv/getting-started/installation/),
 or update an existing standalone installation with `uv self update 0.14.0`.
@@ -171,7 +173,7 @@ make up  # Start the databases and wait for health checks.
 make check  # Run lint, formatting, strict types and tests.
 ```
 
-Historical Phase 0 output, trimmed; current counts appear in the Phase 1 guide:
+Historical Phase 0 output; current counts appear in the Phase 3 guide:
 
 ```text
 Using CPython 3.12.16

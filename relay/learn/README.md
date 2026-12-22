@@ -15,6 +15,7 @@ older guide and add a "Changed in phase NN" note.
 | 0 | [Foundations](phase-00-foundations.md) | Repositories, virtual environments, pinned tools, Docker, settings, redacted logs, tests and CI |
 | 1 | [Data and policies](phase-01-data-and-policies.md) | Tables, keys, migrations, integer cents, deterministic fixtures, isolated sandboxes and validated rules |
 | 2 | [Domain services](phase-02-domain-services.md) | Transactions, races, row locks, durable retry keys, audit events and business rules |
+| 3 | [MCP servers](phase-03-mcp-servers.md) | Private protocols, strict tool contracts, service credentials and hybrid handbook search |
 
 Running list of terms: [`glossary.md`](glossary.md)
 

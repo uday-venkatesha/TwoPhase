@@ -28,6 +28,7 @@ def log_stream() -> Iterator[io.StringIO]:
         database_url=SecretStr("postgresql://relay:db-only-secret@localhost/relay"),
         redis_url=SecretStr("redis://:redis-only-secret@localhost/0"),
         log_level="INFO",
+        internal_service_token=SecretStr("local-service-test-secret-32-characters"),
     )
     clear_contextvars()
     configure_logging(settings, stream=stream, sensitive_values=("bare-provider-secret",))
@@ -80,7 +81,7 @@ def test_redacts_card_numbers_in_messages_and_nested_values(
 def test_redacts_credentials_and_secret_wrappers(log_stream: io.StringIO) -> None:
     """Cover keys, headers, URLs, known bare secrets and common inline credentials."""
     structlog.get_logger().info(
-        "db-only-secret redis-only-secret bare-provider-secret "
+        "db-only-secret redis-only-secret bare-provider-secret local-service-test-secret-32-characters "
         "Bearer bearer-value sk-proj-provider-key password='quoted password' "
         "https://name:url-password@example.com?token=query-secret",
         payload={
@@ -95,6 +96,7 @@ def test_redacts_credentials_and_secret_wrappers(log_stream: io.StringIO) -> Non
     )
     raw = log_stream.getvalue()
     for secret in (
+        "local-service-test-secret-32-characters",
         "db-only-secret",
         "redis-only-secret",
         "bare-provider-secret",

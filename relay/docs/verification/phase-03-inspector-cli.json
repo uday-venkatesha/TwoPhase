@@ -1,0 +1,38 @@
+{
+  "inspector": "2.20.0",
+  "protocol": "2026-07-28",
+  "servers": {
+    "customers": [
+      "get_customer_profile",
+      "get_card_status",
+      "list_tickets",
+      "lock_card",
+      "unlock_card",
+      "create_handoff_ticket"
+    ],
+    "payments": [
+      "list_charges",
+      "get_charge",
+      "list_refunds",
+      "list_fees",
+      "issue_refund",
+      "reverse_fee",
+      "open_dispute"
+    ],
+    "policies": [
+      "search_policies",
+      "get_policy"
+    ]
+  },
+  "search": {
+    "query": "late fee",
+    "is_error": false,
+    "sources": [
+      "late-fees.md",
+      "disputes.md",
+      "refunds.md",
+      "account-and-support.md",
+      "cards.md"
+    ]
+  }
+}

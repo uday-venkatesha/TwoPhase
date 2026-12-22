@@ -234,7 +234,7 @@ or source. Known traps:
 
 ## 12. Commands
 
-Available after Phase 2, from either Git's root or `relay/`:
+Available after Phase 3 implementation, from either Git's root or `relay/`:
 
 ```
 make setup        # install locked Python deps and pre-commit hooks; create .env if absent
@@ -243,7 +243,10 @@ make down         # stop local services, preserving Postgres data
 make check        # ruff + mypy --strict + pytest (fast suite)
 make migrate      # apply Alembic migrations to the configured Postgres database
 make seed         # create the deterministic template; safe to repeat
-make test-all     # unit + real-Postgres integration/concurrency tests (migrate first)
+make search-setup # download pinned local model and index the reviewed handbook
+make test-all     # unit + real-Postgres/MCP tests (migrate, seed and search-setup first)
+make mcp SERVER=customers  # private server; also payments or policies, separate terminals
+make inspector    # pinned developer UI; requires Node 24.22.1 and npm 11.19.1
 ```
 
 Planned targets, introduced only when their phase needs them:
@@ -257,8 +260,10 @@ make loadtest     # 100 virtual users against FakeLLM
 ```
 
 Concurrency tests use committed private sandboxes and independent connections;
-ordinary integration tests use rollback savepoints. JavaScript dependencies arrive
-in Phase 12. The optional Langfuse Compose profile
+ordinary integration tests use rollback savepoints. Phase 3's isolated Inspector
+uses JavaScript dependencies; product frontend dependencies arrive in Phase 12.
+`make model-setup` and `make index-policies` run search setup's individual steps.
+The optional Langfuse Compose profile
 is deferred to Phase 4 (ADR-0004). Keep this list accurate as phases add commands.
 
 ---

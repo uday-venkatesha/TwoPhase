@@ -92,8 +92,12 @@ Fraud unlocks currently fail with `supervisor_required` until recorded approvals
 exist. Run lookups, confirmation, approval tiers and untrusted-content review are
 future gate responsibilities. See [ADR-0007](decisions/0007-transactional-domain-services.md).
 
-`customer_id` and `sandbox_id` are filled by the execute node from the authenticated
-state. They are never in the schema the model sees.
+Phase 3 exposes all fifteen tools through private, bearer-authenticated MCP servers.
+The internal contracts require `customer_id`, `sandbox_id` and `actor_id` for business
+tools, plus `idempotency_key` for writes. A trusted caller supplies those fields.
+The future execute node will inject identity from authenticated state and remove it
+from model-visible schemas. There is no model connection yet. `get_policy` returns
+internal rules; `search_policies` returns reviewed customer-facing handbook passages.
 
 ### MCP server: customers
 

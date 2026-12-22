@@ -1,0 +1,12 @@
+schema_version: 1
+model_name: sentence-transformers/all-MiniLM-L6-v2
+repository: Qdrant/all-MiniLM-L6-v2-onnx
+revision: d13954661f83248295ba75c1ed411eef3b7b936e
+dimensions: 384
+files:
+  - config.json
+  - model.onnx
+  - special_tokens_map.json
+  - tokenizer.json
+  - tokenizer_config.json
+  - vocab.txt
