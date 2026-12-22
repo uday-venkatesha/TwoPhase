@@ -5,7 +5,7 @@ read when starting a new session.
 
 ## Current status
 
-- **Current phase:** 4 — Naive agent (implementation verified locally; paid/visual acceptance pending)
+- **Current phase:** 4 — Naive agent (implementation and CI verified; paid/visual acceptance pending)
 - **Last merged phase:** 3 — MCP servers, PR #4; Inspector screenshot carried forward explicitly.
 - **Next step:** finish Phase 4 acceptance/review; do not start Phase 5 until requested.
 
@@ -17,7 +17,7 @@ read when starting a new session.
 | 1 Data and policies | merged | [#2](https://github.com/uday-venkatesha/TwoPhase/pull/2) | [Guide](../learn/phase-01-data-and-policies.md) | 54 tests at phase completion; repeated migration/seed and clean setup passed |
 | 2 Domain services | merged | [#3](https://github.com/uday-venkatesha/TwoPhase/pull/3) | [Guide](../learn/phase-02-domain-services.md) | 124 tests at completion; seven concurrency scenarios; fresh setup and migration round trip pass |
 | 3 MCP servers | merged; screenshot carried forward | [#4](https://github.com/uday-venkatesha/TwoPhase/pull/4) | [Guide](../learn/phase-03-mcp-servers.md) | 158 tests; all fifteen tools over HTTP; Inspector CLI passes; visual acceptance remains open |
-| 4 Naive agent | implementation verified; paid/visual acceptance pending | [draft #5](https://github.com/uday-venkatesha/TwoPhase/pull/5) | [Guide](../learn/phase-04-naive-agent.md) | 186 tests; actual CLI restart and post-commit crash recovery; Langfuse CI verification pending |
+| 4 Naive agent | implementation verified; paid/visual acceptance pending | [draft #5](https://github.com/uday-venkatesha/TwoPhase/pull/5) | [Guide](../learn/phase-04-naive-agent.md) | 186 tests; actual CLI restart and post-commit crash recovery; live Langfuse ingestion/readback passes in CI |
 | 5 Eval harness | not started | | | |
 | 6 Policy gate | not started | | | |
 | 7 Human approval | not started | | | |
@@ -193,7 +193,7 @@ for implementation commit `d783c1f`; the PR checks also verify subsequent docume
   version pins and the remaining visual-acceptance blocker. Inspector CLI strict schema
   discovery succeeds for all servers and real search returns `late-fees.md` first.
 
-## Phase 4 implementation verified locally
+## Phase 4 implementation verified
 
 - OpenAI 3.74.1 Responses client, configured Terra model and exact decimal prices;
   bounded input/output, three attempts, Retry-After/backoff, cancellation, deadlines,
@@ -225,5 +225,7 @@ for implementation commit `d783c1f`; the PR checks also verify subsequent docume
   tests pass. A `0004 → 0003 → 0004` round trip and schema comparison pass. The
   temporary containers and their disposable test volume were removed afterward.
 - [Saved verification](verification/phase-04.md) and [local trace](verification/phase-04-trace.jsonl)
-  preserve actual output. Linux application/observability CI is being checked;
-  real-model and visual acceptance remain open. Phase 5 has not started.
+  preserve actual output. [Application and observability CI passed](https://github.com/uday-venkatesha/TwoPhase/actions/runs/50997632254)
+  after correcting the container bind address; the PR run passed too. Final-head
+  checks include the subsequent generated-URL correction. Real-model and visual
+  acceptance remain open. Phase 5 has not started.

@@ -118,16 +118,26 @@ for `b62e7e0`: application checks passed; observability failed its container hea
 probes. Both live Node servers inherited Docker's container hostname, while the
 probes requested loopback. The profile now explicitly binds the servers to
 `0.0.0.0` inside their containers; published host ports remain loopback-only.
-Sanitized failure diagnostics were added and verified locally. A fresh CI run
-must prove server health and ingestion; this first run is not counted as passing.
+Sanitized failure diagnostics were added and verified locally. This first run is
+not counted as passing. The [corrected push run](https://github.com/uday-venkatesha/TwoPhase/actions/runs/50997632254)
+and [PR run](https://github.com/uday-venkatesha/TwoPhase/actions/runs/50997643915) at
+`66a6b19` both passed their application and observability jobs. Actual live-server
+readback output:
+
+```json
+{"status": "ok", "trace_id": "10f482bf31e7bc1aabc66ce6c31e2965", "observations": 5, "model": "FakeLLM", "provider_cost_usd": "0"}
+```
 The smoke spans are explicitly synthetic and incur zero provider cost. Final
 check status is recorded in the PR after completion.
 
-The initial secret scan flagged the repeated Compose error-message text as a
-generic password. No generated credential was tracked. Required-variable syntax
-was simplified to `${NAME:?}` and only this agent's unmerged phase history was
-rewritten with a local backup and an exact force-with-lease check. Scanning remains
-enabled with no file exclusions or weakened checks.
+The secret scanner flagged the repeated Compose error-message text, then its
+embedded connection-string placeholder, as generic passwords. No generated
+credential was tracked. Required-variable syntax was simplified to `${NAME:?}`;
+the complete `LF_DATABASE_URL` is now generated in the private environment file
+from the same Postgres password. Its consistency and nonrotation are tested. Only
+this agent's unmerged phase history was rewritten, preserving local backups and
+using exact force-with-lease checks. Scanning remains enabled without exclusions.
+The final PR checks reverify the changed credential setup and complete stack.
 
 ## Outstanding acceptance
 

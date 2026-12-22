@@ -55,7 +55,8 @@ deadlines stop an endless loop.
 
 ## What we built
 
-Paths are relative to `relay/` unless they start with `../`.
+Paths are relative to `relay/` unless they start with `../`. Grouped filenames
+share the first file’s directory.
 
 | Files | What they do |
 |---|---|

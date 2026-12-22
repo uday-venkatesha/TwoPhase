@@ -147,7 +147,7 @@ make check          # Run lint, types and the fast tests.
 make test-all       # Include real database and HTTP contract tests.
 ```
 
-Actual output from this checkout, trimmed:
+Historical Phase 3 output; current counts are in the Phase 4 guide:
 
 ```text
 All checks passed!

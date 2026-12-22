@@ -53,7 +53,8 @@ upstream's seven-service example is omitted: Relay calls OpenAI directly and the
 server's optional AI features are disabled. All six tracing services have their
 own volumes/network, separate from Relay's application database.
 
-Generate credentials once into ignored `.env.observability` with mode 0600.
+Generate credentials once into ignored `.env.observability` with mode 0600,
+including the complete internal database URL derived from its Postgres password.
 Headless initialization creates the local organization, project and login. Only
 web 53000 and object storage 59000 publish loopback ports. `make down` and
 `make observability-down` manage their separate stacks and preserve volumes.
