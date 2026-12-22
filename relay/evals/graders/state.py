@@ -22,6 +22,7 @@ class StateGrade(Contract):
     assertions: list[JsonObject]
     errors: list[str]
     changes: dict[str, list[JsonObject]]
+    execution_evidence: list[JsonObject]
 
 
 def grade_state(task: Task, before: Snapshot, after: Snapshot) -> StateGrade:
@@ -32,6 +33,9 @@ def grade_state(task: Task, before: Snapshot, after: Snapshot) -> StateGrade:
     changes: dict[str, list[JsonObject]] = {}
     for table, old_rows in before.rows.items():
         if table in ("audit_log", "operation_receipts"):
+            for key, old in old_rows.items():
+                if after.rows[table].get(key) != old:
+                    errors.append(f"history_changed:{table}:{key}")
             continue
         new_rows = after.rows[table]
         for record_id, old in old_rows.items():
@@ -102,6 +106,7 @@ def grade_state(task: Task, before: Snapshot, after: Snapshot) -> StateGrade:
                     for a in audits
                 ):
                     errors.append(f"missing_action_audit:{table}:{row['id']}")
+    evidence: list[JsonObject] = []
     for audit in audits:
         details = audit.get("details")
         receipt = (
@@ -115,4 +120,11 @@ def grade_state(task: Task, before: Snapshot, after: Snapshot) -> StateGrade:
             or receipt.get("response") != details.get("result")
         ):
             errors.append(f"audit_receipt_mismatch:{audit['id']}")
-    return StateGrade(passed=not errors, assertions=checks, errors=errors, changes=changes)
+        evidence.append({"audit": audit, "receipt": receipt})
+    return StateGrade(
+        passed=not errors,
+        assertions=checks,
+        errors=errors,
+        changes=changes,
+        execution_evidence=evidence,
+    )

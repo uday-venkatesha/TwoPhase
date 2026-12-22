@@ -39,6 +39,8 @@ class Snapshot:
 
 async def apply_seed(session: AsyncSession, sandbox_id: str, seed: Seed) -> None:
     """Require a private existing clone and refuse overlays on another customer's record."""
+    if not session.in_transaction():
+        raise ValueError("Evaluation fixtures require an explicit transaction")
     sandbox = await session.get(Sandbox, sandbox_id)
     if sandbox is None or sandbox.is_template or not session.in_transaction():
         raise ValueError("Evaluation fixtures require a private sandbox transaction")

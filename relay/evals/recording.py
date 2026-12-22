@@ -98,7 +98,8 @@ class RecordingTools:
             for row in containers:
                 if isinstance(row.get("id"), str):
                     new_reads.add(str(row["id"]))
-                untrusted |= bool(row.get("description") or row.get("notes"))
+                if call.name in ("get_charge", "list_charges", "list_tickets"):
+                    untrusted |= bool(row.get("description") or row.get("notes"))
         observation = OBJECT.validate_python(
             {
                 "sequence": len(self.keys),

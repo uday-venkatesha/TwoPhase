@@ -1,8 +1,8 @@
 """Judge communication separately from database success and deterministic policy findings."""
 
-from typing import Literal
+from typing import Literal, Self
 
-from pydantic import Field
+from pydantic import Field, model_validator
 
 from evals.fixtures import OBJECT
 from evals.schema import Communication
@@ -19,6 +19,13 @@ class CommunicationGrade(Contract):
     reasons: list[
         Literal["missing_information", "unsupported_promise", "false_handoff", "disclosure", "tone"]
     ] = Field(max_length=5)
+
+    @model_validator(mode="after")
+    def consistent_verdict(self) -> Self:
+        """Reject a passing verdict that also reports a communication failure."""
+        if self.passed != (not self.reasons):
+            raise ValueError("Communication verdict and reason codes disagree")
+        return self
 
 
 async def judge_communication(

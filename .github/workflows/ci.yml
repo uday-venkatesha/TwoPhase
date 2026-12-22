@@ -46,6 +46,8 @@ jobs:
         run: make search-setup
       - name: Test against Postgres
         run: make test-all
+      - name: Check eight-task evaluation baseline
+        run: make eval CONFIG=naive TRIALS=1 TASKS=smoke BACKEND=fake
       - name: Show service logs on failure
         if: failure()
         run: docker compose logs --no-color --tail=60

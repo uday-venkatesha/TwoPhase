@@ -5,6 +5,7 @@ from typing import Annotated, Literal, Self
 
 import yaml
 from pydantic import Field, model_validator
+from yaml.nodes import MappingNode, Node, ScalarNode, SequenceNode
 
 from relay.llm.types import Contract, JsonObject
 from relay.policy.schema import RuleId
@@ -169,10 +170,7 @@ class FakeScript(Contract):
 
 def load_tasks(directory: Path, selection: str = "all") -> list[Task]:
     """Validate the complete corpus before selecting tasks so invalid files cannot hide."""
-    tasks = [
-        Task.model_validate(yaml.safe_load(path.read_text()))
-        for path in sorted(directory.glob("*.yaml"))
-    ]
+    tasks = [Task.model_validate(read_yaml(path)) for path in sorted(directory.glob("*.yaml"))]
     if not tasks or len({task.id for task in tasks}) != len(tasks):
         raise ValueError("Task corpus must be nonempty with unique task identifiers")
     if selection == "all":
@@ -181,3 +179,34 @@ def load_tasks(directory: Path, selection: str = "all") -> list[Task]:
     if len(set(requested)) != len(requested) or not set(requested) <= {task.id for task in tasks}:
         raise ValueError("Unknown or duplicate task selection")
     return [task for task in tasks if task.id in requested]
+
+
+def read_yaml(path: Path) -> object:
+    """Reject duplicate keys and aliases before strict task/script validation."""
+    content = path.read_text(encoding="utf-8")
+    root = yaml.compose(content, Loader=yaml.SafeLoader)
+    seen: set[int] = set()
+
+    def check(node: Node) -> None:
+        if id(node) in seen:
+            raise ValueError("Evaluation YAML aliases are not supported")
+        seen.add(id(node))
+        if isinstance(node, MappingNode):
+            keys: set[str] = set()
+            for key, value in node.value:
+                if (
+                    not isinstance(key, ScalarNode)
+                    or key.tag != "tag:yaml.org,2002:str"
+                    or key.value in keys
+                ):
+                    raise ValueError("Evaluation YAML requires unique string mapping keys")
+                keys.add(key.value)
+                check(value)
+        elif isinstance(node, SequenceNode):
+            for child in node.value:
+                check(child)
+
+    if root is None:
+        raise ValueError("Evaluation YAML is empty")
+    check(root)
+    return yaml.safe_load(content)

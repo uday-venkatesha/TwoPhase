@@ -59,3 +59,12 @@ observability-down:
 
 observability-check:
 	$(UV) run --locked --env-file .env.observability python -m relay.observability.smoke
+
+CONFIG ?= naive
+TRIALS ?= 4
+TASKS ?= all
+BACKEND ?= fake
+CONCURRENCY ?= 2
+.PHONY: eval
+eval:
+	$(UV) run --locked python -m evals.runner --config "$(CONFIG)" --trials "$(TRIALS)" --tasks "$(TASKS)" --backend "$(BACKEND)" --concurrency "$(CONCURRENCY)"

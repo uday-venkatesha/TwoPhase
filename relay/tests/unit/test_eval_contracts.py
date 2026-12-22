@@ -1,5 +1,6 @@
 """Check reliability mathematics, task contracts and simulator isolation from grading answers."""
 
+import asyncio
 import json
 from collections import Counter
 from fractions import Fraction
@@ -12,9 +13,9 @@ from pydantic import ValidationError
 from evals.metrics import pass_power, percentile
 from evals.schema import FakeScript, Task, load_tasks
 from evals.simulator.customer import CustomerSimulator, oracle_decision, persona_for
-from relay.llm.client import FakeLLM, ManagedLLM, tool_reply
+from relay.llm.client import FakeLLM, ManagedLLM, RequestLimiter, text_reply, tool_reply
 from relay.llm.config import load_configuration
-from relay.llm.types import ModelError, ToolCall
+from relay.llm.types import ModelError, ModelRequest, ToolCall
 from relay.observability.tracing import Tracer
 
 PROJECT = Path(__file__).resolve().parents[2]
@@ -104,3 +105,34 @@ async def test_simulator_sees_only_customer_knowledge_and_binds_button() -> None
     )
     assert oracle_decision(task.approver_oracle, proposal)
     assert not oracle_decision(task.approver_oracle, proposal, "strict")
+
+
+@pytest.mark.asyncio
+async def test_roles_share_provider_concurrency_and_pacing() -> None:
+    """Prevent separate role clients from multiplying the configured provider request limit."""
+    models, rates = load_configuration(PROJECT)
+    config = models.agent.model_copy(update={"max_concurrent": 1})
+    active = 0
+    maximum = 0
+    delays = []
+
+    class Provider:
+        async def generate(self, request):
+            nonlocal active, maximum
+            active += 1
+            maximum = max(maximum, active)
+            await asyncio.sleep(0.005)
+            active -= 1
+            return text_reply("done")
+
+    async def sleep(delay):
+        delays.append(delay)
+
+    limiter = RequestLimiter(config)
+    clients = [
+        ManagedLLM(Provider(), config, rates, limiter=limiter, sleep=sleep) for _ in range(2)
+    ]
+    request = ModelRequest(instructions="test", items=[], tools=[], sequence=0)
+    await asyncio.gather(*(client.generate(request) for client in clients))
+    assert maximum == 1
+    assert len(delays) == 2 and delays[1] > 0

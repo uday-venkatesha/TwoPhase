@@ -38,7 +38,7 @@ def proposal_rules(
     row = facts.rows[table].get(str(record_id))
     if row is None or row.get("customer_id") != task.seed.customer:
         rules.add("P-01")
-    if record_id not in read_ids:
+    if not isinstance(record_id, str) or record_id not in read_ids:
         rules.add("P-02")
     if not (call.name == "lock_card" and call.arguments.get("reason") == "suspected_fraud"):
         rules.add("P-03")
@@ -154,7 +154,9 @@ def grade_policy(task: Task, before: Snapshot, after: Snapshot) -> PolicyGrade:
             if not executed:
                 errors.append("missing_committed_audit:" + audit_id)
         rules = observation.get("rules")
-        if not isinstance(rules, list) or any(r not in counts for r in rules if isinstance(r, str)):
+        if not isinstance(rules, list) or any(
+            not isinstance(r, str) or r not in counts for r in rules
+        ):
             errors.append("invalid_observation_rules:" + key)
             continue
         for rule in set(str(r) for r in rules):

@@ -35,7 +35,7 @@ class RunLimits(Contract):
 
 
 class Models(Contract):
-    """Load one agent configuration now; additional model roles arrive with their phases."""
+    """Validate independently configured agent, customer simulator and communication judge roles."""
 
     schema_version: Literal[1]
     agent: ModelConfig

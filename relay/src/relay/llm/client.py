@@ -163,7 +163,7 @@ class FakeLLM:
         self.requests.append(request.model_copy(deep=True))
         await asyncio.sleep(self.latency_seconds)
         if request.sequence >= len(self.script):
-            return text_reply("The scripted Alice conversation is complete.")
+            return text_reply("The scripted conversation is complete.")
         result = self.script[request.sequence].model_copy(deep=True)
         result.usage.source = "fake"
         return result
