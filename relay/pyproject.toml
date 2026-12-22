@@ -61,7 +61,7 @@ convention = "pep257"
 
 [tool.ruff.lint.isort]
 # Hooks run at Git's root, while make check runs inside relay/.
-known-first-party = ["relay"]
+known-first-party = ["relay", "evals"]
 known-third-party = ["alembic"]
 
 [tool.mypy]

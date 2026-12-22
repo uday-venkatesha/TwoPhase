@@ -1,5 +1,6 @@
 """Own development persona selection, thread authorization and private sandbox creation."""
 
+from collections.abc import Awaitable, Callable
 from uuid import uuid4
 
 from sqlalchemy import select
@@ -19,11 +20,21 @@ class ThreadStore:
         """Use a fresh transaction for administrative thread operations."""
         self.factory = factory
 
-    async def create(self, customer_id: str, backend: str, model_name: str) -> AgentThread:
+    async def create(
+        self,
+        customer_id: str,
+        backend: str,
+        model_name: str,
+        *,
+        prepare: Callable[[AsyncSession, str], Awaitable[None]] | None = None,
+    ) -> AgentThread:
         """Clone fictional data and bind the selected customer persona atomically."""
         sandbox_id, thread_id = f"sbx_chat_{uuid4().hex}", f"thr_{uuid4().hex}"
         async with self.factory.begin() as session:
             await clone_sandbox(session, sandbox_id=sandbox_id)
+            if prepare is not None:
+                # Evaluation fixtures are administrative code, never model-visible tool arguments.
+                await prepare(session, sandbox_id)
             user = await session.scalar(
                 select(User).where(
                     User.sandbox_id == sandbox_id,

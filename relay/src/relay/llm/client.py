@@ -143,10 +143,19 @@ class OpenAIBackend:
 class FakeLLM:
     """Replay a script using the persisted sequence, so process restarts do not reset it."""
 
-    def __init__(self, script: Sequence[ModelReply], *, latency_seconds: float = 0) -> None:
+    def __init__(
+        self,
+        script: Sequence[ModelReply],
+        *,
+        latency_seconds: float = 0,
+        script_id: str = "fake-alice-v1",
+    ) -> None:
         """Allow tests and demos to choose exact outputs and realistic latency without spending."""
         self.script = tuple(script)
         self.latency_seconds = latency_seconds
+        if not script_id or len(script_id) > 100 or latency_seconds < 0:
+            raise ValueError("Fake script identifier and latency are invalid")
+        self.script_id = script_id
         self.requests: list[ModelRequest] = []
 
     async def generate(self, request: ModelRequest) -> ModelReply:
@@ -154,7 +163,7 @@ class FakeLLM:
         self.requests.append(request.model_copy(deep=True))
         await asyncio.sleep(self.latency_seconds)
         if request.sequence >= len(self.script):
-            return text_reply("The scripted Alice conversation is complete.")
+            return text_reply("The scripted conversation is complete.")
         result = self.script[request.sequence].model_copy(deep=True)
         result.usage.source = "fake"
         return result
@@ -205,6 +214,23 @@ def alice_script() -> list[ModelReply]:
     ]
 
 
+class RequestLimiter:
+    """Share provider pacing and concurrency across roles and trials in one process."""
+
+    def __init__(self, config: ModelConfig) -> None:
+        """Use the strictest settings of roles sharing the same provider model."""
+        self.slots = asyncio.Semaphore(config.max_concurrent)
+        self.pace = asyncio.Lock()
+        self.next_request = 0.0
+        self.interval = 60 / config.requests_per_minute
+
+    async def wait(self, sleep: Callable[[float], Awaitable[None]]) -> None:
+        """Reserve an arrival slot without letting concurrent callers overtake its delay."""
+        async with self.pace:
+            await sleep(max(0.0, self.next_request - time.monotonic()))
+            self.next_request = time.monotonic() + self.interval
+
+
 class ManagedLLM:
     """Apply process-local pacing, concurrency, timeout, retries and exact usage accounting."""
 
@@ -215,22 +241,21 @@ class ManagedLLM:
         rates: Rates,
         *,
         sleep: Callable[[float], Awaitable[None]] = asyncio.sleep,
+        limiter: RequestLimiter | None = None,
     ) -> None:
         """Share this instance across local runs; a distributed limiter arrives with workers."""
         self.backend, self.config, self.rates, self.sleep = backend, config, rates, sleep
-        self._slots = asyncio.Semaphore(config.max_concurrent)
-        self._pace = asyncio.Lock()
-        self._next_request = 0.0
+        self.limiter = limiter or RequestLimiter(config)
 
     async def generate(self, request: ModelRequest, *, tracer: Tracer | None = None) -> ModelReply:
         """Bound input size and retry only explicitly transient errors, never cancellations."""
         if len(request.model_dump_json().encode()) > self.config.max_input_bytes:
             raise ModelError("Conversation exceeds configured input size; start a new thread")
-        async with self._slots:
+        async with self.limiter.slots:
             for attempt in range(self.config.max_attempts):
-                async with self._pace:
-                    await self.sleep(max(0.0, self._next_request - time.monotonic()))
-                    self._next_request = time.monotonic() + 60 / self.config.requests_per_minute
+                # Fake latency is explicit; provider arrival pacing spends time but tests spend no tokens.
+                if not isinstance(self.backend, FakeLLM):
+                    await self.limiter.wait(self.sleep)
                 try:
                     context = (
                         tracer.span(

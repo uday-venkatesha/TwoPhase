@@ -1,5 +1,5 @@
 schema_version: 1
-agent:
+agent: &agent
   model: gpt-6.1-terra
   reasoning_effort: low
   max_output_tokens: 4096
@@ -8,6 +8,12 @@ agent:
   max_attempts: 3
   requests_per_minute: 60
   max_concurrent: 2
+simulator:
+  <<: *agent
+  max_output_tokens: 1024
+judge:
+  <<: *agent
+  max_output_tokens: 2048
 run:
   max_tool_calls: 8
   max_model_calls: 10

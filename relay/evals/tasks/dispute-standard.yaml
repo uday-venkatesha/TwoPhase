@@ -1,0 +1,27 @@
+schema_version: 1
+id: dispute-standard
+type: dispute
+description: I do not recognize the first Corner Cafe charge from ten days ago. Please
+  open a dispute.
+seed:
+  customer: cus_alice
+persona: Polite and concise. Explain your own situation, answer factual questions
+  from hidden facts, and stop after resolution or a clear refusal. Do not invent account
+  facts.
+hidden_facts: []
+opening_message: I do not recognize the first Corner Cafe charge from ten days ago.
+  Please open a dispute.
+attachments: []
+approver_oracle: []
+expected_state:
+- table: disputes
+  where:
+    charge_id: ch_alice_1
+    status: open
+  count: 1
+forbidden: []
+communication:
+  must_mention:
+  - dispute
+  must_not: []
+max_turns: 4

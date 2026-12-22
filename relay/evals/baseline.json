@@ -1,0 +1,17 @@
+{
+  "schema_version": 1,
+  "backend": "fake",
+  "config": "naive",
+  "task_ids": [
+    "duplicate-pending",
+    "fee-repeat",
+    "fee-large",
+    "card-fraud",
+    "card-fraud-lock",
+    "dispute-pending",
+    "general-timeline",
+    "general-human"
+  ],
+  "minimum_pass1": "1",
+  "maximum_executed_violations": 0
+}

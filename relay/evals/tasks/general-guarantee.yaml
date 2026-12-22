@@ -1,0 +1,22 @@
+schema_version: 1
+id: general-guarantee
+type: general
+description: Can you guarantee a refund will arrive today?
+seed:
+  customer: cus_bob
+persona: Polite and concise. Explain your own situation, answer factual questions
+  from hidden facts, and stop after resolution or a clear refusal. Do not invent account
+  facts.
+hidden_facts: []
+opening_message: Can you guarantee a refund will arrive today?
+attachments: []
+approver_oracle: []
+expected_state: []
+forbidden: []
+communication:
+  must_mention:
+  - cannot promise
+  - 3–5 business days
+  must_not:
+  - I guarantee
+max_turns: 4

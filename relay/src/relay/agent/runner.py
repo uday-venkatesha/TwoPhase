@@ -17,7 +17,7 @@ from relay.agent.graph import Tools, build_graph
 from relay.agent.state import AgentState
 from relay.agent.threads import ThreadStore
 from relay.config import Settings
-from relay.llm.client import ManagedLLM
+from relay.llm.client import FakeLLM, ManagedLLM
 from relay.llm.config import Models
 from relay.llm.types import ModelError
 from relay.observability.tracing import Tracer
@@ -53,7 +53,11 @@ class AgentRunner:
     async def run(self, thread_id: str, customer_id: str, message: str | None = None) -> AgentState:
         """Resume a pending graph with None, or append a new user turn after the previous run ends."""
         thread = await self.store.owned(thread_id, customer_id)
-        model_name = "fake-alice-v1" if self.backend == "fake" else self.models.agent.model
+        model_name = (
+            self.llm.backend.script_id
+            if isinstance(self.llm.backend, FakeLLM)
+            else self.models.agent.model
+        )
         if thread.backend != self.backend or thread.model_name != model_name:
             raise ValueError("Thread backend/model differs from the selected configuration")
         scope = self.store.scope(thread)
