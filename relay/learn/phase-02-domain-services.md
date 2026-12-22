@@ -148,7 +148,7 @@ make search-setup  # Added in Phase 3: prepare the local handbook search.
 make test-all  # Include database and concurrent-transaction tests.
 ```
 
-Actual working-checkout output, trimmed; durations vary:
+Historical Phase 2 output; current counts are in the Phase 4 guide:
 
 ```text
 All checks passed!

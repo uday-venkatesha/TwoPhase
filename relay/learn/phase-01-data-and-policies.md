@@ -164,7 +164,7 @@ make check  # Run lint, formatting, strict types and fast tests.
 make test-all  # Include real Postgres tests.
 ```
 
-Historical Phase 1 output; current counts are in the Phase 3 guide:
+Historical Phase 1 output; current counts are in the Phase 4 guide:
 
 ```text
 All checks passed!

@@ -105,7 +105,7 @@ Plain-language definitions, added as each phase introduces new terms. Alphabetic
 - **Table**: a named collection of rows with defined columns.
 - **Test**: an executable example that verifies expected behavior, including failures.
 - **TLS**: encrypted network transport that uses certificates to verify a server's identity.
-- **Trace**: a connected record of steps in a run; Langfuse tracing arrives later.
+- **Trace**: a connected record of steps in a run; Phase 4 writes local files and can export to Langfuse.
 - **Traceback**: the sequence of code locations attached to an exception.
 - **Transaction**: a group of database changes that commit together or roll back together.
 - **Type**: a description of the kind of value code expects, such as text or an integer.
@@ -140,3 +140,26 @@ Plain-language definitions, added as each phase introduces new terms. Alphabetic
 - **Streamable HTTP**: MCP's HTTP transport for request/response messages and optional streamed server events.
 - **tsvector**: PostgreSQL's processed representation of text for full-text search.
 - **Vector**: an ordered list of numbers; our text embeddings contain 384 values.
+
+## Added in Phase 4
+
+- **LLM (large language model)**: software that generates text or proposed actions from supplied context.
+- **API call**: a request to another program, followed by its response.
+- **Tool call**: a model proposal naming an operation and its arguments; application code sends it to the tool.
+- **Graph / node**: connected steps / one step; this baseline alternates reasoning and execution.
+- **Checkpoint / checkpointer**: a durable saved position and data / the component that stores and reloads it.
+- **Thread**: one persistent conversation owned by a particular fictional persona and sandbox.
+- **Run**: work for one user turn, which may continue after a process restart.
+- **Advisory lock**: an explicit Postgres lock that cooperating processes use to coordinate work.
+- **Synchronous durability**: wait for a saved checkpoint to finish before proceeding to the next step.
+- **FakeLLM**: a fixed script using the same model interface, with no provider bill.
+- **Token**: a piece of model input or output counted by the provider; it is not always one word.
+- **Nanodollar**: one billionth of a US dollar, used as an integer to avoid rounding small model charges.
+- **Backoff / jitter**: waiting longer between retries / adding a small random delay.
+- **Span / parent span**: one timed operation in a trace / the operation that contains it.
+- **OpenTelemetry (OTel)**: the standard span format used by the Langfuse SDK.
+- **Exporter**: a component that sends completed spans to a tracing service or a test collector.
+- **JSONL**: a file containing one JSON object per line.
+- **Headless initialization**: creating a local service account and project from settings instead of browser clicks.
+- **Compose profile**: a named group of optional Docker services.
+- **SIGKILL**: an immediate process termination that does not allow application cleanup.

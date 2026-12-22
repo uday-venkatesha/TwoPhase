@@ -5,9 +5,9 @@ read when starting a new session.
 
 ## Current status
 
-- **Current phase:** 3 — MCP servers (implementation verified; Inspector screenshot blocked)
-- **Last merged phase:** 2 — Domain services, PR #3
-- **Next step:** finish the Inspector screenshot and Phase 3 review; do not start Phase 4 yet.
+- **Current phase:** 4 — Naive agent (implementation verified locally; paid/visual acceptance pending)
+- **Last merged phase:** 3 — MCP servers, PR #4; Inspector screenshot carried forward explicitly.
+- **Next step:** finish Phase 4 acceptance/review; do not start Phase 5 until requested.
 
 ## Phase log
 
@@ -16,8 +16,8 @@ read when starting a new session.
 | 0 Foundations | merged | [#1](https://github.com/uday-venkatesha/TwoPhase/pull/1) | [Guide](../learn/phase-00-foundations.md) | 17 tests at phase completion; clean clone and live services passed |
 | 1 Data and policies | merged | [#2](https://github.com/uday-venkatesha/TwoPhase/pull/2) | [Guide](../learn/phase-01-data-and-policies.md) | 54 tests at phase completion; repeated migration/seed and clean setup passed |
 | 2 Domain services | merged | [#3](https://github.com/uday-venkatesha/TwoPhase/pull/3) | [Guide](../learn/phase-02-domain-services.md) | 124 tests at completion; seven concurrency scenarios; fresh setup and migration round trip pass |
-| 3 MCP servers | implementation verified; screenshot blocked | [draft #4](https://github.com/uday-venkatesha/TwoPhase/pull/4) | [Guide](../learn/phase-03-mcp-servers.md) | 158 tests; all fifteen tools over HTTP; Inspector CLI passes; visual acceptance remains open |
-| 4 Naive agent | not started | | | |
+| 3 MCP servers | merged; screenshot carried forward | [#4](https://github.com/uday-venkatesha/TwoPhase/pull/4) | [Guide](../learn/phase-03-mcp-servers.md) | 158 tests; all fifteen tools over HTTP; Inspector CLI passes; visual acceptance remains open |
+| 4 Naive agent | implementation verified; paid/visual acceptance pending | pending PR | [Guide](../learn/phase-04-naive-agent.md) | 186 tests; actual CLI restart and post-commit crash recovery; Langfuse CI verification pending |
 | 5 Eval harness | not started | | | |
 | 6 Policy gate | not started | | | |
 | 7 Human approval | not started | | | |
@@ -61,6 +61,11 @@ Link ADRs in `docs/decisions/`.
   stateless HTTP, strict input/output schemas and service authentication before parsing.
 - [ADR-0009: Local hybrid search](decisions/0009-local-hybrid-policy-search.md):
   pinned MiniLM, reviewed corpus scope, full-text/vector retrieval and rank fusion.
+
+- [ADR-0010: Naive agent and recovery](decisions/0010-naive-agent-and-recovery.md):
+  isolated local baseline, trusted thread ownership, synchronous checkpoints and replay keys.
+- [ADR-0011: Model boundary and tracing](decisions/0011-model-boundary-and-tracing.md):
+  bounded Responses calls, actual usage accounting, payload-free traces and optional local Langfuse.
 
 ## Phase 0 delivered
 
@@ -124,35 +129,44 @@ for implementation commit `d783c1f`; the PR checks also verify subsequent docume
 
 ## Known gaps and limitations
 
-- The required Phase 3 Inspector UI screenshot is missing. Browser discovery returned
-  `No browser is available` and an empty browser list. Automatic approval review rejected
-  a separate Playwright/Chrome capture with a local Inspector credential. The PR remains
-  draft; CLI verification is saved but does not replace the screenshot requirement.
-- MCP servers authenticate an internal service token. They are private primitives,
-  not public customer endpoints. Context validation checks persona relationships;
-  the trusted caller supplies identity arguments, with model-side hiding due in Phase 4.
-  Run lookups, structured confirmation, approval thresholds and untrusted-content
-  review still require the planned policy gate and approval phases.
+- Phase 4's real-model Alice conversation remains unverified: `OPENAI_API_KEY` is
+  absent. The configured client has real-SDK mock-HTTP coverage, but that is not
+  paid provider acceptance. The user was asked to add the key privately; no key
+  was pasted or committed. FakeLLM is a fixed script and does not interpret consent.
+- Browser discovery still returns `No browser is available`. The required Langfuse
+  trace screenshot and prior Inspector screenshot are missing. Earlier automatic
+  approval review rejected the separate Chrome/Playwright Inspector capture; it was
+  not retried. On the user's instruction to advance, Phase 3 PR #4 was merged and
+  its visual gap explicitly carried forward. No screenshot acceptance is claimed.
+- The optional Langfuse stack is not started on this Mac: Docker has 4 GiB RAM,
+  the host has 8 GiB, and free disk was about 6.4 GiB. Its separate Linux CI job
+  performs live SDK ingestion/readback. Current CI evidence is recorded below.
+- Phase 4 is deliberately naive, local development/test only and rejects production
+  mode. There is no public customer authentication, policy gate, structured
+  confirmation, approval flow or quarantined reader. Persona identity comes from
+  a trusted CLI selection and owned database thread, never model output.
+- Per-turn cost is an observed-usage stop, not a provider billing guarantee. One
+  request can overshoot it; unknown charges and provider calls repeated after a
+  crash are not reconstructible from committed checkpoints. Manual replay can
+  repeat uncheckpointed work/time. The current limiter is process-local.
+- Conversations persist in private checkpoints. Operational traces omit payloads
+  and unknown charges stay null. Model aliases can change remotely; the selected
+  model has no published dated snapshot. No evaluation metrics are inferred.
 - Fraud unlocks always return `supervisor_required` until durable approvals exist;
-  there is no boolean override. Communication judging and automatic handoff after
-  a refusal belong to later orchestration. The ticket service itself works now.
+  no boolean bypass exists. Communication judging and automatic refusal handoff
+  remain future orchestration work.
 - Retry receipts have no retention policy yet. Imported fixture actions have their
-  business keys but no operation receipts; reusing those keys fails safely.
-- Repository scoping is not row-level security. Raw database/session access is
-  privileged. Services reject template writes, but direct administrative changes
-  remain possible; repeated seeding does not repair manually changed templates.
-- Demo services use `sandboxes.as_of` for eligibility and action times; lifecycle
-  expiry uses actual UTC time. Expired-sandbox cleanup is not built yet.
-- Conversations, attachments, confirmations, runs, approvals, jobs and checkpoints
-  arrive with their owning features. Shared reviewed search chunks exist now.
-- There is no working agent, customer API, product UI, chat-model client or tracing
-  integration yet. Local embedding inference and the developer Inspector exist now.
-- Redaction covers configured secret values, sensitive field names, connection
-  credentials, bearer/API-key patterns and card-like numbers. It is not a complete
-  detector for arbitrary or encoded secrets; callers must avoid logging sensitive payloads.
-- Local `.env.example` credentials and loopback services are development defaults.
-- Optional self-hosted Langfuse is deferred to Phase 4. No eval or load-test numbers
-  have been measured; the results table intentionally remains empty.
+  business keys but no receipts; reusing those keys fails safely.
+- Repository scoping is not row-level security. Raw SQL/session access remains
+  privileged. Services reject template writes; administrative writes remain possible.
+  Repeated seeding does not repair manually changed templates.
+- Demo eligibility uses `sandboxes.as_of`; lifecycle expiry uses actual UTC.
+  Expired-sandbox cleanup is not built, although thread/checkpoint cascade deletion
+  is tested. Attachments, confirmations, durable run events, approvals and jobs
+  arrive with their owning features; the customer API and product UI remain planned.
+- Logs redact configured secrets and common credential/card patterns, not every
+  possible encoded secret. Local sample database credentials are development defaults.
+  No eval or load-test numbers have been measured; the results table stays empty.
 
 ## Phase 3 implementation verified
 
@@ -178,3 +192,38 @@ for implementation commit `d783c1f`; the PR checks also verify subsequent docume
   for `6a2cd9d`. [Saved verification](verification/phase-03.md) records actual output,
   version pins and the remaining visual-acceptance blocker. Inspector CLI strict schema
   discovery succeeds for all servers and real search returns `late-fees.md` first.
+
+## Phase 4 implementation verified locally
+
+- OpenAI 3.74.1 Responses client, configured Terra model and exact decimal prices;
+  bounded input/output, three attempts, Retry-After/backoff, cancellation, deadlines,
+  process-local pacing/concurrency and integer-nanodollar usage accounting.
+- LangGraph 1.3.5 agent/execute loop, langgraph-checkpoint-postgres 3.3.0 and
+  psycopg-pool 3.3.4. All fifteen model-visible tool schemas omit trusted identity
+  and retry keys; dispatch injects database-owned context and rejects forged fields.
+- Alembic 0004 adds `agent_threads` and four checkpoint tables in `relay_checkpoints`.
+  Fourteen public application tables now exist. Checkpointer DDL is frozen in the
+  migration; runtime never creates tables. Thread data cascades on deletion.
+- `uv run --locked relay chat --as cus_alice --fake` completes the scripted
+  duplicate lookup, conversational confirmation, $240 refund and verification.
+  Independent CLI invocations reuse thread history; production mode is disabled.
+- Synchronous checkpoints persist proposals/retry keys before dispatch. An advisory
+  lock rejects concurrent runs for a thread. SIGKILL after a committed refund,
+  followed by resumption through MCP, produces one refund and one audit. Killing
+  the actual interactive CLI between turns and reopening it also succeeds.
+- Langfuse SDK 5.3.0 traces runs, nodes, every model attempt and tools without chat
+  payloads. Private local JSONL works without a server. A real SDK/OTel exporter test
+  proves parentage, model metadata, tokens, cost and sanitized error handling.
+- Optional six-service observability profile, pinned image digests, independent
+  storage, private generated credentials, headless project/login setup and a live
+  export/readback CI check. The unused upstream inference gateway is omitted.
+- `make check`: Ruff, 91 formatted files, strict mypy on 59 source files and 123
+  unit tests pass. `make test-all`: **186 tests** (123 unit, 51 integration and 12
+  concurrency/HTTP) pass. No tests were skipped, removed or weakened.
+- Clean checkout `b62e7e0`, separate fresh database/ports and newly downloaded
+  embedding cache: setup, services, migration, seed, search, checks and all 186
+  tests pass. A `0004 → 0003 → 0004` round trip and schema comparison pass. The
+  temporary containers and their disposable test volume were removed afterward.
+- [Saved verification](verification/phase-04.md) and [local trace](verification/phase-04-trace.jsonl)
+  preserve actual output. Linux application/observability CI is being checked;
+  real-model and visual acceptance remain open. Phase 5 has not started.
