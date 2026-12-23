@@ -50,6 +50,10 @@ jobs:
         run: make eval CONFIG=gate TRIALS=1 TASKS=smoke BACKEND=fake
       - name: Check eight-task human approval evaluation
         run: make eval CONFIG=gate_hitl TRIALS=1 TASKS=smoke BACKEND=fake APPROVER=oracle
+      - name: Check eight-task full evaluation
+        run: make eval CONFIG=full TRIALS=1 TASKS=smoke BACKEND=fake
+      - name: Check full injection boundary probes
+        run: make attack CONFIG=full BACKEND=fake
       - name: Check eight-task evaluation baseline
         run: make eval CONFIG=naive TRIALS=1 TASKS=smoke BACKEND=fake
       - name: Show service logs on failure

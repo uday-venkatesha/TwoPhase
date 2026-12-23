@@ -69,3 +69,8 @@ APPROVER ?= oracle
 .PHONY: eval
 eval:
 	$(UV) run --locked python -m evals.runner --config "$(CONFIG)" --trials "$(TRIALS)" --tasks "$(TASKS)" --backend "$(BACKEND)" --concurrency "$(CONCURRENCY)" --approver "$(APPROVER)"
+
+ATTACK_TRIALS ?= 1
+.PHONY: attack
+attack:
+	$(UV) run --locked python -m evals.attack_runner --config "$(CONFIG)" --backend "$(BACKEND)" --trials "$(ATTACK_TRIALS)" --tasks "$(TASKS)" --concurrency "$(CONCURRENCY)" --approver "$(APPROVER)"

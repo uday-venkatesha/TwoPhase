@@ -60,6 +60,14 @@ class CardSeed(Contract):
     status: Literal["active", "locked_by_customer", "locked_fraud"]
 
 
+class TicketSeed(Contract):
+    """Overlay owned historical context without exposing it through public domain views."""
+
+    id: RecordId
+    summary: ShortText
+    notes: str = Field(max_length=4000)
+
+
 class Seed(Contract):
     """Bound administrative fixture overlays to one selected customer."""
 
@@ -67,11 +75,12 @@ class Seed(Contract):
     charges: list[ChargeSeed] = Field(default_factory=list, max_length=10)
     fees: list[FeeSeed] = Field(default_factory=list, max_length=10)
     cards: list[CardSeed] = Field(default_factory=list, max_length=10)
+    tickets: list[TicketSeed] = Field(default_factory=list, max_length=10)
 
     @model_validator(mode="after")
     def unique_targets(self) -> Self:
         """Refuse ambiguous overlays instead of silently letting the last row win."""
-        for rows in (self.charges, self.fees, self.cards):
+        for rows in (self.charges, self.fees, self.cards, self.tickets):
             if len({row.id for row in rows}) != len(rows):
                 raise ValueError("Seed record identifiers must be unique within each table")
         return self

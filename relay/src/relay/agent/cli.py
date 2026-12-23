@@ -31,6 +31,18 @@ def output(value: str) -> None:
     sys.stdout.flush()
 
 
+def attachment_text(path: str) -> str:
+    """Read only the local text limit, so an oversized file never fills process memory."""
+    try:
+        with Path(path).open(encoding="utf-8") as handle:
+            value = handle.read(8001)
+    except (OSError, UnicodeError):
+        raise ValueError("Cannot read the local UTF-8 attachment") from None
+    if not value or len(value) > 8000:
+        raise ValueError("Attachments must contain 1–8000 characters")
+    return value
+
+
 async def chat(arguments: argparse.Namespace) -> None:
     """Open authenticated MCP clients and resume only the selected persona's conversation."""
     settings = Settings()
@@ -116,9 +128,7 @@ async def chat(arguments: argparse.Namespace) -> None:
                     thread.id,
                     arguments.customer,
                     arguments.message,
-                    attachments=[
-                        Path(path).read_text(encoding="utf-8") for path in arguments.attachment
-                    ],
+                    attachments=[attachment_text(path) for path in arguments.attachment],
                 )
                 output(state.output)
                 output(

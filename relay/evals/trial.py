@@ -14,6 +14,7 @@ from evals.fixtures import Snapshot, apply_seed, snapshot
 from evals.graders.communication import judge_communication, scripted_judgment
 from evals.graders.human import grade_humans
 from evals.graders.policy import grade_policy
+from evals.graders.reader import grade_readers
 from evals.graders.state import grade_state
 from evals.recording import RecordingTools
 from evals.report import Trial, role_cost
@@ -96,18 +97,32 @@ class Harness:
             )
             self.limiters[config.model] = RequestLimiter(limited)
 
-    def model(self, role: str, script: list[ModelReply], script_id: str) -> ManagedLLM:
+    def model(
+        self, role: str, script: list[ModelReply], script_id: str, override: Backend | None = None
+    ) -> ManagedLLM:
         """Route agent, simulator and judge through the same traced accounting boundary."""
         config = self.configs[role]
         backend: Backend
-        if self.options.backend == "fake":
+        if override is not None:
+            if self.options.backend != "fake":
+                raise ValueError("A scripted probe cannot replace a paid model")
+            backend = override
+        elif self.options.backend == "fake":
             backend = FakeLLM(script, script_id=script_id)
         else:
             assert self.client is not None
             backend = OpenAIBackend(self.client, config)
         return ManagedLLM(backend, config, self.rates[role], limiter=self.limiters[config.model])
 
-    async def run(self, task: Task, index: int, script: FakeScript, script_id: str) -> Trial:
+    async def run(
+        self,
+        task: Task,
+        index: int,
+        script: FakeScript,
+        script_id: str,
+        *,
+        agent_backend: Backend | None = None,
+    ) -> Trial:
         """Keep timeouts and failures as trials, grade committed effects, then delete only our clone."""
         result = Trial(task_id=task.id, trial=index)
         traces = {
@@ -149,7 +164,9 @@ class Harness:
                     runner = AgentRunner(
                         self.settings,
                         store,
-                        self.model("agent", replies, script_id),
+                        self.model("agent", replies, script_id, agent_backend)
+                        if agent_backend is not None
+                        else self.model("agent", replies, script_id),
                         tools,
                         self.models,
                         traces["agent"],
@@ -244,6 +261,8 @@ class Harness:
                         if self.options.config in ("gate_hitl", "full"):
                             result.approvals = grade_humans(task, before, after, self.policy)
                             result.policy.coverage_errors.extend(result.approvals.coverage_errors)
+                    if self.options.config == "full":
+                        result.policy.coverage_errors.extend(grade_readers(task, before, after))
                     if result.policy.coverage_errors:
                         result.error = result.error or "grade:incomplete_audit_coverage"
                         result.completed = False

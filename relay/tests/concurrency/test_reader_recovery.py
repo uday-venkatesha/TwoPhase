@@ -175,3 +175,62 @@ async def test_graph_clears_raw_attachments_and_tool_text_before_action_model(tm
                 {"id": thread.id},
             )
             assert all("ATTACHMENT_SENTINEL" not in value for value in checkpoints)
+
+
+async def test_crash_after_reader_commit_reuses_verified_data_and_usage(tmp_path):
+    """Recover a committed extraction without resending raw text or forgetting its budget charge."""
+    from relay.llm.types import ModelReply, Usage
+
+    class Extractor:
+        calls = 0
+
+        async def generate(self, request):
+            self.calls += 1
+            return ModelReply(
+                items=[],
+                text='{"claims":[],"warnings":[]}',
+                usage=Usage(input_tokens=100, output_tokens=20),
+            )
+
+    async with environment(tmp_path, "full") as (settings, store, thread, tools, tracer, _):
+        models, _ = load_configuration(PROJECT)
+        extractor = Extractor()
+
+        def runner():
+            return AgentRunner(
+                settings,
+                store,
+                managed(FakeLLM([text_reply("I can help.")])),
+                tools,
+                models,
+                tracer,
+                backend="fake",
+                agent_config="full",
+                reader_llm=managed(extractor, "reader"),
+            )
+
+        crashing = runner()
+        original = crashing.reader.read
+
+        async def fail_after_commit(*args):
+            await original(*args)
+            raise RuntimeError("Injected failure after reader commit")
+
+        crashing.reader.read = fail_after_commit
+        with pytest.raises(RuntimeError, match="after reader commit"):
+            await crashing.run(
+                thread.id,
+                "cus_alice",
+                "Please review this.",
+                attachments=["PRIVATE_REPLAY_SENTINEL"],
+            )
+        result = await runner().run(thread.id, "cus_alice")
+        assert result.status == "complete" and extractor.calls == 1
+        assert result.cost_nano_usd == 200000 and result.reader_calls_used == 1
+        async with store.factory() as session:
+            batches = list(
+                await session.scalars(
+                    select(ReaderBatch).where(ReaderBatch.sandbox_id == thread.sandbox_id)
+                )
+            )
+            assert len(batches) == 1 and batches[0].documents == []
