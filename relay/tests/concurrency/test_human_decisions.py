@@ -73,6 +73,8 @@ async def test_confirm_approve_and_twenty_retries_make_one_refund(tmp_path):
         assert all(result == results[0] for result in results) and "error" not in results[0]
         refunds, audits = await refund_facts(store, thread)
         assert len(refunds) == audits == 1
+        assert (await gate.review(action, scope)).verdict == "allow"
+        assert await dispatch(tools, store, thread, action) == results[0]
         async with store.factory() as session:
             jobs = list(
                 await session.scalars(
@@ -239,3 +241,36 @@ async def test_fee_amount_changed_after_confirmation_cannot_use_old_consent(tmp_
         assert not (await snapshot(store.factory, thread.sandbox_id)).owned(
             "fee_reversals", "cus_alice"
         )
+
+
+async def test_approved_actions_recheck_rolling_total_under_customer_lock(tmp_path):
+    """Two independently approved small refunds cannot bypass a newly required rolling-total review."""
+    async with environment(tmp_path, "gate_hitl") as (_, store, thread, tools, _, _):
+        gate, reviews, original, _ = await prepare_refund(store, thread, tools)
+        actions = []
+        for index in (2, 3):
+            action = proposal(
+                thread, "issue_refund", {**original.arguments, "amount_cents": 6000}, index=index
+            )
+            confirmation = await reviews.prepare(
+                action, store.scope(thread), await gate.review(action, store.scope(thread))
+            )
+            await reviews.confirm(store.scope(thread), confirmation.id, accepted=True)
+            decision = await gate.review(action, store.scope(thread))
+            assert {hit.rule_id for hit in decision.reasons} == {"P-07"}
+            approval = await reviews.prepare(action, store.scope(thread), decision)
+            await reviews.decide(
+                thread.sandbox_id,
+                approval.id,
+                "usr_approver",
+                approved=True,
+                note="Review untrusted content for this $60 action.",
+            )
+            assert (await gate.review(action, store.scope(thread))).verdict == "allow"
+            actions.append(action)
+        results = await asyncio.gather(
+            *(dispatch(tools, store, thread, action) for action in actions)
+        )
+        assert sum("error" not in result for result in results) == 1
+        refunds, audits = await refund_facts(store, thread)
+        assert len(refunds) == audits == 1 and refunds[0][1] == 6000

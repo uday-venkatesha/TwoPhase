@@ -21,6 +21,7 @@ from relay.db.models import (
     Dispute,
     Fee,
     FeeReversal,
+    OperationReceipt,
     Refund,
     Sandbox,
     User,
@@ -237,6 +238,35 @@ async def latest_decision(repo: DomainRepository, key: str) -> AuditLog | None:
     )
 
 
+async def receipt_decision(repo: DomainRepository, key: str) -> AuditLog | None:
+    """Use the original committed authorization when replaying an already completed action."""
+    receipt = await repo.session.scalar(
+        select(OperationReceipt).where(
+            OperationReceipt.sandbox_id == repo.scope.sandbox_id,
+            OperationReceipt.customer_id == repo.scope.customer_id,
+            OperationReceipt.idempotency_key == key,
+        )
+    )
+    if receipt is None:
+        return None
+    audit = await repo.session.scalar(
+        select(AuditLog).where(
+            AuditLog.sandbox_id == repo.scope.sandbox_id,
+            AuditLog.actor == repo.scope.actor_id,
+            AuditLog.details["receipt_id"].astext == receipt.id,
+            AuditLog.operation == str(receipt.request.get("operation")),
+        )
+    )
+    if audit is None:
+        raise DomainError("gate_context_invalid", "The committed action evidence is unavailable")
+    proof = await repo.session.get(
+        AuditLog, (repo.scope.sandbox_id, str(audit.details.get("gate_audit_id")))
+    )
+    if proof is None:
+        raise DomainError("gate_context_invalid", "The committed action evidence is unavailable")
+    return proof
+
+
 def evidence(
     action: ProposedAction, decision: GateDecision, state: GateState, facts: GateFacts
 ) -> JsonObject:
@@ -274,7 +304,7 @@ async def authorized_action(
     thread = await owned_thread(repo, key)
     if thread.agent_config == "naive":
         return None
-    audit = await latest_decision(repo, key)
+    audit = await receipt_decision(repo, key) or await latest_decision(repo, key)
     action = ProposedAction(
         tool=operation, arguments=payload, key=key, proposed_at=datetime.now(UTC)
     )
@@ -364,6 +394,13 @@ class GateStore:
                     return GateDecision.model_validate_json(
                         json.dumps(existing.details["decision"])
                     )
+            committed = await receipt_decision(repo, action.key)
+            if committed is not None:
+                if not same_json(committed.details.get("action"), action.model_dump(mode="json")):
+                    raise DomainError(
+                        "gate_proposal_conflict", "This proposal key belongs to another action"
+                    )
+                return GateDecision.model_validate_json(json.dumps(committed.details["decision"]))
             state, facts = (
                 await load_state(repo, thread, action.key),
                 await load_facts(repo, sandbox),
@@ -372,11 +409,10 @@ class GateStore:
             details = evidence(action, decision, state, facts)
             audit_id = decision_id(action.key)
             if existing is not None:
-                if same_json(existing.details, details):
+                latest = await latest_decision(repo, action.key)
+                if latest is not None and same_json(latest.details, details):
                     return decision
-                audit_id = decision_id(action.key + ":" + json.dumps(details, sort_keys=True))
-                if await session.get(AuditLog, (scope.sandbox_id, audit_id)) is not None:
-                    return decision
+                audit_id = f"aud_gate_{uuid4().hex}"
             session.add(
                 AuditLog(
                     sandbox_id=scope.sandbox_id,

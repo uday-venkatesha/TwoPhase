@@ -9,6 +9,7 @@ from uuid import uuid4
 from langchain_core.runnables import RunnableConfig
 from langgraph.checkpoint.postgres.aio import AsyncPostgresSaver
 from langgraph.checkpoint.serde.jsonplus import JsonPlusSerializer
+from langgraph.types import Command
 from psycopg import AsyncConnection
 from psycopg.rows import dict_row
 from sqlalchemy.engine import make_url
@@ -17,6 +18,7 @@ from structlog.contextvars import bound_contextvars
 from relay.agent.graph import Tools, build_graph
 from relay.agent.state import AgentState
 from relay.agent.threads import ThreadStore
+from relay.approvals.service import ReviewService
 from relay.config import Settings
 from relay.llm.client import FakeLLM, ManagedLLM
 from relay.llm.config import Models
@@ -39,7 +41,7 @@ class AgentRunner:
         tracer: Tracer,
         *,
         backend: str,
-        agent_config: Literal["naive", "gate"] = "naive",
+        agent_config: Literal["naive", "gate", "gate_hitl"] = "naive",
         after_tool: Callable[[str], Awaitable[None]] | None = None,
     ) -> None:
         """Keep test fault injection outside user-visible CLI arguments."""
@@ -49,9 +51,10 @@ class AgentRunner:
         self.agent_config = agent_config
         self.gate = (
             GateStore(store.factory, load_policies(settings.project_dir / "policies"))
-            if agent_config == "gate"
+            if agent_config != "naive"
             else None
         )
+        self.reviews = ReviewService(store.factory) if agent_config == "gate_hitl" else None
         self.models, self.tracer, self.backend, self.after_tool = (
             models,
             tracer,
@@ -109,16 +112,21 @@ class AgentRunner:
                 checkpointer=saver,
                 after_tool=self.after_tool,
                 gate=self.gate,
+                reviews=self.reviews,
             )
             config: RunnableConfig = {
                 "configurable": {"thread_id": thread_id},
                 # Each permitted tool now has an extra gate step. Business budgets stay unchanged.
                 "recursion_limit": self.models.run.recursion_limit
-                + (self.models.run.max_tool_calls if self.gate is not None else 0),
+                + (
+                    self.models.run.max_tool_calls * (6 if self.reviews is not None else 1)
+                    if self.gate is not None
+                    else 0
+                ),
             }
             snapshot = await graph.aget_state(config)
             previous = AgentState.model_validate(snapshot.values) if snapshot.values else None
-            graph_input: AgentState | None
+            graph_input: AgentState | Command[str] | None
             if previous and (
                 previous.thread_id,
                 previous.sandbox_id,
@@ -133,9 +141,22 @@ class AgentRunner:
                     )
                 assert previous is not None
                 state, graph_input = previous, None
+                if snapshot.interrupts:
+                    if self.reviews is None or previous.waiting_id is None:
+                        raise ValueError("Interrupt is missing its durable review request")
+                    job = await self.reviews.wakeup(
+                        scope, thread.id, previous.run_id, previous.waiting_id
+                    )
+                    if job is None:
+                        return previous
+                    graph_input = Command(
+                        resume={snapshot.interrupts[0].id: {"request_id": job.request_id}}
+                    )
             elif message is None:
                 if previous is None:
                     raise ValueError("This thread has no saved conversation")
+                if self.reviews is not None:
+                    await self.reviews.acknowledge(scope, thread.id, None)
                 return previous
             else:
                 if not message.strip() or len(message) > 2000 or "\x00" in message:
@@ -164,6 +185,11 @@ class AgentRunner:
                 ):
                     async with asyncio.timeout(remaining):
                         result = await graph.ainvoke(graph_input, config, durability="sync")
-                    return AgentState.model_validate(result)
+                    parsed = AgentState.model_validate(
+                        {key: value for key, value in result.items() if key != "__interrupt__"}
+                    )
+                    if self.reviews is not None:
+                        await self.reviews.acknowledge(scope, thread.id, parsed.waiting_id)
+                    return parsed
             finally:
                 await self.tracer.flush()

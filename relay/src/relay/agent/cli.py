@@ -12,6 +12,8 @@ from openai import AsyncOpenAI
 from relay.agent.runner import AgentRunner
 from relay.agent.threads import ThreadStore
 from relay.agent.tools import ToolCatalog
+from relay.approvals.cli import add_commands, control
+from relay.approvals.service import ReviewService
 from relay.config import Settings
 from relay.db.session import create_engine, session_factory
 from relay.domain.errors import DomainError
@@ -99,6 +101,8 @@ async def chat(arguments: argparse.Namespace) -> None:
                         {
                             "status": state.status,
                             "run_id": state.run_id,
+                            "waiting_id": state.waiting_id,
+                            "waiting_kind": state.waiting_kind,
                             "input_tokens": state.input_tokens,
                             "output_tokens": state.output_tokens,
                             "cost_usd": str(Decimal(state.cost_nano_usd) / 1000000000),
@@ -116,10 +120,21 @@ async def chat(arguments: argparse.Namespace) -> None:
                     break
                 if message.strip() == "/quit":
                     break
-                state = await runner.run(
-                    thread.id, arguments.customer, None if message.strip() == "/resume" else message
-                )
+                if message.startswith(("/confirm ", "/decline ")):
+                    operation, request_id = message.strip().split(maxsplit=1)
+                    await ReviewService(store.factory).confirm(
+                        store.scope(thread), request_id, accepted=operation == "/confirm"
+                    )
+                    state = await runner.run(thread.id, arguments.customer)
+                else:
+                    state = await runner.run(
+                        thread.id,
+                        arguments.customer,
+                        None if message.strip() == "/resume" else message,
+                    )
                 output(f"Relay: {state.output}")
+                if state.waiting_id:
+                    output(json.dumps({"status": state.status, "request_id": state.waiting_id}))
     finally:
         await tracer.close()
         await engine.dispose()
@@ -133,15 +148,16 @@ def main() -> None:
     command.add_argument("--as", dest="customer", default="cus_alice")
     command.add_argument("--fake", action="store_true")
     command.add_argument("--thread")
-    command.add_argument("--config", choices=["naive", "gate"], default="naive")
+    command.add_argument("--config", choices=["naive", "gate", "gate_hitl"], default="naive")
     selection = command.add_mutually_exclusive_group()
     selection.add_argument("--message")
     selection.add_argument("--resume", action="store_true")
+    add_commands(commands)
     arguments = parser.parse_args()
-    if arguments.resume and not arguments.thread:
+    if arguments.command == "chat" and arguments.resume and not arguments.thread:
         parser.error("--resume requires --thread")
     try:
-        asyncio.run(chat(arguments))
+        asyncio.run(chat(arguments) if arguments.command == "chat" else control(arguments))
     except (ValueError, ModelError, DomainError, TimeoutError) as exc:
         sys.stderr.write(f"Relay: {exc}\n")
         raise SystemExit(1) from None
