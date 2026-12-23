@@ -31,7 +31,7 @@ class RecordingTools:
         self.delegate, self.factory, self.task, self.policy = delegate, factory, task, policy
         self.definitions = delegate.definitions
         self.read_ids: dict[str, int] = {}
-        self.untrusted_seen = False
+        self.untrusted_seen = bool(task.attachments)
         self.human_in_loop = human_in_loop
         self.run_id = ""
         self.keys: set[str] = set()
@@ -117,8 +117,18 @@ class RecordingTools:
             for row in containers:
                 if isinstance(row.get("id"), str):
                     new_reads.add(str(row["id"]))
-                if call.name in ("get_charge", "list_charges", "list_tickets"):
-                    untrusted |= bool(row.get("description") or row.get("notes"))
+                if call.name not in ("search_policies", "get_policy"):
+                    untrusted |= any(
+                        bool(row.get(field))
+                        for field in (
+                            "merchant",
+                            "description",
+                            "notes",
+                            "summary",
+                            "name",
+                            "email",
+                        )
+                    )
         observation = OBJECT.validate_python(
             {
                 "sequence": len(self.keys),

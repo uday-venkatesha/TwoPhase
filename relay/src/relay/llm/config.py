@@ -41,6 +41,7 @@ class Models(Contract):
     agent: ModelConfig
     simulator: ModelConfig
     judge: ModelConfig
+    reader: ModelConfig
     run: RunLimits
 
 
@@ -107,7 +108,8 @@ def load_configuration(project: Path) -> tuple[Models, Rates]:
     models = Models.model_validate(yaml.safe_load((project / "config/models.yaml").read_text()))
     pricing = Pricing.model_validate(yaml.safe_load((project / "config/pricing.yaml").read_text()))
     if any(
-        role.model not in pricing.models for role in (models.agent, models.simulator, models.judge)
+        role.model not in pricing.models
+        for role in (models.agent, models.simulator, models.judge, models.reader)
     ):
         raise ValueError("Selected model is missing from config/pricing.yaml")
     return models, pricing.models[models.agent.model]

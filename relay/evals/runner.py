@@ -187,7 +187,7 @@ async def evaluate(
 def main() -> None:
     """Expose honest free defaults; paid measurement is always selected explicitly."""
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--config", choices=["naive", "gate", "gate_hitl"], default="naive")
+    parser.add_argument("--config", choices=["naive", "gate", "gate_hitl", "full"], default="naive")
     parser.add_argument("--backend", choices=["fake", "openai"], default="fake")
     parser.add_argument("--approver", choices=["oracle", "lazy"], default="oracle")
     parser.add_argument("--trials", type=int, default=4)

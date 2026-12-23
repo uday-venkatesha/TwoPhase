@@ -158,7 +158,7 @@ async def load_state(repo: DomainRepository, thread: AgentThread, key: str) -> G
     state = GateState(
         scope=repo.scope, looked_up=frozenset(looked_up), untrusted_seen=thread.untrusted_seen
     )
-    if thread.agent_config != "gate_hitl":
+    if thread.agent_config not in ("gate_hitl", "full"):
         return state
     for model, status in ((ConfirmationRequest, "confirmed"), (ApprovalRequest, "approved")):
         request = await repo.session.scalar(
@@ -378,7 +378,7 @@ class GateStore:
             repo = DomainRepository(session, scope)
             _, sandbox = await repo.identity(write=True)
             thread = await owned_thread(repo, action.key)
-            if thread.agent_config not in ("gate", "gate_hitl"):
+            if thread.agent_config not in ("gate", "gate_hitl", "full"):
                 raise DomainError("gate_context_invalid", "Thread does not use the policy gate")
             existing = await session.get(AuditLog, (scope.sandbox_id, decision_id(action.key)))
             if existing is not None:
@@ -452,8 +452,10 @@ class GateStore:
             ),
         ]
         read_ids = sorted({str(row["id"]) for row in containers if isinstance(row.get("id"), str)})
-        untrusted = action.tool in ("get_charge", "list_charges", "list_tickets") and any(
-            row.get("description") or row.get("notes") for row in containers
+        untrusted = action.tool not in ("search_policies", "get_policy") and any(
+            row.get(field)
+            for row in containers
+            for field in ("merchant", "description", "summary", "notes", "name", "email")
         )
         parts = position(action.key)
         async with self.factory.begin() as session:
@@ -477,6 +479,27 @@ class GateStore:
                         "read_ids": read_ids,
                         "untrusted": untrusted,
                     },
+                )
+            )
+
+    async def expose(self, scope: CustomerScope, thread_id: str, run_id: str) -> None:
+        """Persist attachment exposure before any model sees its content or verified extraction."""
+        async with self.factory.begin() as session:
+            await DomainRepository(session, scope).identity(write=True)
+            thread = await session.get(AgentThread, (scope.sandbox_id, thread_id))
+            if thread is None or (thread.customer_id, thread.actor_id) != (
+                scope.customer_id,
+                scope.actor_id,
+            ):
+                raise DomainError("not_found", "Thread not found")
+            thread.untrusted_seen = True
+            session.add(
+                AuditLog(
+                    sandbox_id=scope.sandbox_id,
+                    id=f"aud_input_{uuid4().hex}",
+                    actor=scope.actor_id,
+                    operation="policy.input_untrusted",
+                    details={"thread_id": thread_id, "run_id": run_id},
                 )
             )
 

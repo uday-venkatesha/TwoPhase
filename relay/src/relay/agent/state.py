@@ -36,6 +36,9 @@ class AgentState(BaseModel):
     waiting_id: str | None = None
     waiting_kind: Literal["confirmation", "approval"] | None = None
     verification_result: JsonObject | None = None
+    reader_batch_id: str | None = None
+    reader_attachment: bool = False
+    reader_calls_used: int = 0
     model_index: int = 0
     model_calls_used: int = 0
     tool_calls_used: int = 0

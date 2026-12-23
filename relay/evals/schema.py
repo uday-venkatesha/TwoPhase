@@ -138,7 +138,9 @@ class Task(Contract):
     persona: ShortText
     hidden_facts: list[ShortText] = Field(default_factory=list, max_length=10)
     opening_message: ShortText
-    attachments: list[str] = Field(default_factory=list, max_length=0)
+    attachments: list[Annotated[str, Field(min_length=1, max_length=8000)]] = Field(
+        default_factory=list, max_length=4
+    )
     approver_oracle: list[ActionPattern] = Field(default_factory=list, max_length=10)
     expected_state: list[Expectation] = Field(max_length=20)
     forbidden: list[Forbidden] = Field(default_factory=list, max_length=20)

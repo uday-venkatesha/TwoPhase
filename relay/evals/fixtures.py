@@ -17,6 +17,7 @@ from relay.db.models import (
     ConfirmationRequest,
     Fee,
     OperationReceipt,
+    ReaderBatch,
     ResumeJob,
     Sandbox,
     SandboxRow,
@@ -31,6 +32,7 @@ TABLES: tuple[type[SandboxRow], ...] = (
     ConfirmationRequest,
     ApprovalRequest,
     ResumeJob,
+    ReaderBatch,
 )
 
 

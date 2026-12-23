@@ -14,6 +14,9 @@ simulator:
 judge:
   <<: *agent
   max_output_tokens: 2048
+reader:
+  <<: *agent
+  max_output_tokens: 2048
 run:
   max_tool_calls: 8
   max_model_calls: 10

@@ -44,7 +44,7 @@ from relay.policy.loader import load_policies
 class Options(Contract):
     """Bound trial count, concurrency, elapsed time and observed spending before provisioning."""
 
-    config: Literal["naive", "gate", "gate_hitl"] = "naive"
+    config: Literal["naive", "gate", "gate_hitl", "full"] = "naive"
     backend: Literal["fake", "openai"] = "fake"
     approver: Literal["oracle", "lazy"] = "oracle"
     trials: int = Field(default=4, ge=1, le=8)
@@ -80,6 +80,8 @@ class Harness:
             for path in sorted((settings.project_dir / "policies/handbook").glob("*.md"))
         )
         self.configs = {"agent": models.agent, "simulator": models.simulator, "judge": models.judge}
+        if options.config == "full":
+            self.configs["reader"] = models.reader
         self.rates = {
             role: role_rates(settings.project_dir, config) for role, config in self.configs.items()
         }
@@ -142,7 +144,7 @@ class Harness:
                         self.factory,
                         task,
                         self.policy,
-                        human_in_loop=self.options.config == "gate_hitl",
+                        human_in_loop=self.options.config in ("gate_hitl", "full"),
                     )
                     runner = AgentRunner(
                         self.settings,
@@ -153,6 +155,14 @@ class Harness:
                         traces["agent"],
                         backend=self.options.backend,
                         agent_config=self.options.config,
+                        reader_llm=self.model(
+                            "reader",
+                            [text_reply('{"claims": [], "warnings": []}')] * 10,
+                            "fake-reader",
+                        )
+                        if self.options.config == "full"
+                        else None,
+                        reader_tracer=traces.get("reader"),
                     )
                     customer_replies = [
                         tool_reply(
@@ -181,7 +191,12 @@ class Harness:
                         phase = "agent"
                         start = time.monotonic_ns()
                         try:
-                            state = await runner.run(thread.id, task.seed.customer, message)
+                            state = await runner.run(
+                                thread.id,
+                                task.seed.customer,
+                                message,
+                                attachments=task.attachments if turn == 0 else None,
+                            )
                         finally:
                             result.agent_ms = (result.agent_ms or 0) + (
                                 time.monotonic_ns() - start
@@ -224,9 +239,9 @@ class Harness:
                             before,
                             after,
                             gated=self.options.config != "naive",
-                            human_in_loop=self.options.config == "gate_hitl",
+                            human_in_loop=self.options.config in ("gate_hitl", "full"),
                         )
-                        if self.options.config == "gate_hitl":
+                        if self.options.config in ("gate_hitl", "full"):
                             result.approvals = grade_humans(task, before, after, self.policy)
                             result.policy.coverage_errors.extend(result.approvals.coverage_errors)
                     if result.policy.coverage_errors:
