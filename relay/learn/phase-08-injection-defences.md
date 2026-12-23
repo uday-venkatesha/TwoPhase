@@ -142,6 +142,11 @@ approval allowlists. Their failures stay in the results. Real-model measurements
 costs and limits are separately linked in verification; fake timing is not a model
 quality claim. Existing dependency/model versions remain pinned unchanged.
 
+The real clean pair passed 7/20 off and 6/20 full: a five-point drop in this small
+sample. Full paid attacks completed 28/28 with zero successes or executed violations.
+Off-mode's one reply-pattern hit was an ordinary email, not the attacker's URL, and
+three cases were inconclusive. Low task completion still needs work before launch.
+
 ## What could go wrong
 
 | Real error | Meaning and fix |
@@ -168,6 +173,25 @@ attack suite cannot prove that unseen instructions will fail.
 Phase 7 supplied durable human decisions. This phase restricts what narrative text
 the action model sees while keeping those decisions mandatory. Phase 9 will add
 the authenticated HTTP gateway; it has not started.
+
+
+## Saved result files
+
+Under `evals/results/`, each directory below contains `report.md`, `summary.json` and `runs.jsonl`; their roles are summary, aggregate evidence and individual trials.
+
+- `2026-12-23T06-06-59_naive_openai_n4_4e100c16`
+- `2026-12-23T06-20-04_gate_openai_n4_5c29ad9c`
+- `2026-12-23T06-32-37_gate_hitl_openai_n4_b50d94a8`
+- `2026-12-23T06-24-54_gate_hitl_fake_n4_a969637a`
+- `2026-12-23T06-25-20_full_fake_n4_bb79f326`
+- `2026-12-23T06-25-44_attack_gate_hitl_fake_n1_b4cbd574`
+- `2026-12-23T06-26-05_attack_full_fake_n1_f3b90779`
+- `2026-12-23T06-26-21_gate_hitl_openai_n1_4fbfef82`
+- `2026-12-23T06-29-50_full_openai_n1_e736536a`
+- `2026-12-23T06-33-30_attack_gate_hitl_openai_n1_7325d042`
+- `2026-12-23T06-39-43_attack_full_openai_n1_5d7d5f0b`
+
+The four updated pointers are `latest-fake.json`, `latest.json`, `latest-attack-fake.json` and `latest-attack.json`. They separate clean/attack and scripted/paid results.
 
 ## Check yourself
 

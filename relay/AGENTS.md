@@ -174,7 +174,7 @@ These protect real money in a real product. Never weaken them, even to make a te
   handler contains business logic. The policy gate is pure functions over plain data,
   so it can be tested without a database or a model.
 - IDs are prefixed strings: `cus_`, `card_`, `usr_`, `ch_`, `rf_`, `fee_`, `fr_`,
-  `dsp_`, `tkt_`, `aud_`, `op_`, `thr_`, `run_`, `cfm_`, `apr_`, `job_`, `sbx_`.
+  `dsp_`, `tkt_`, `aud_`, `op_`, `thr_`, `run_`, `cfm_`, `apr_`, `job_`, `sbx_`, `rdr_`.
 - Every module and public function has a docstring. Comments explain *why*, not *what*.
 - Structured JSON logs via `structlog`, with `request_id`, `thread_id` and `run_id` on
   every line. No `print`.
