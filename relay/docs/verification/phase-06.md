@@ -5,6 +5,10 @@ started at clean implementation commit `b33866c5182b2424cdf87f81c79822aad9b3b191
 `phase/06-policy-gate`. Python 3.12.16, uv 0.14.0, OpenAI 3.74.1, LangGraph 1.3.5,
 checkpoint-postgres 3.3.0, Langfuse 5.3.0 and MCP 2.4.0 pins remain unchanged.
 
+[Draft PR #7](https://github.com/uday-venkatesha/TwoPhase/pull/7) and its
+[checks](https://github.com/uday-venkatesha/TwoPhase/pull/7/checks) expose the application
+suite, both evaluation smoke configurations and live Langfuse verification.
+
 ## Checks and actual output
 
 From `relay/`:

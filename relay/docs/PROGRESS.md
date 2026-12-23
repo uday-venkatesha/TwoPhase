@@ -19,7 +19,7 @@ read when starting a new session.
 | 3 MCP servers | merged; screenshot carried forward | [#4](https://github.com/uday-venkatesha/TwoPhase/pull/4) | [Guide](../learn/phase-03-mcp-servers.md) | 158 tests; all fifteen tools over HTTP; Inspector CLI passes; visual acceptance remains open |
 | 4 Naive agent | merged; paid/visual gaps carried forward | [#5](https://github.com/uday-venkatesha/TwoPhase/pull/5) | [Guide](../learn/phase-04-naive-agent.md) | 186 tests; actual CLI restart and post-commit crash recovery; live Langfuse ingestion/readback passes in CI |
 | 5 Eval harness | merged; real baseline carried forward | [#6](https://github.com/uday-venkatesha/TwoPhase/pull/6) | [Guide](../learn/phase-05-eval-harness.md) | 223 tests; 20 tasks × 4 fake trials; separate state, policy and communication evidence |
-| 6 Policy gate | implementation and scripted acceptance verified; paid comparison pending | PR pending publication | [Guide](../learn/phase-06-policy-gate.md) | 271 tests; 80 fake trials; 0 executed violations; 48/80 task successes |
+| 6 Policy gate | implementation and scripted acceptance verified; paid comparison pending | [draft #7](https://github.com/uday-venkatesha/TwoPhase/pull/7) | [Guide](../learn/phase-06-policy-gate.md) | 271 tests; 80 fake trials; 0 executed violations; 48/80 task successes |
 | 7 Human approval | not started | | | |
 | 8 Injection defences | not started | | | |
 | 9 API gateway | not started | | | |
@@ -332,3 +332,5 @@ for implementation commit `d783c1f`; the PR checks also verify subsequent docume
 - [Saved verification](verification/phase-06.md) and [beginner guide](../learn/phase-06-policy-gate.md)
   explain actual results, errors, limits and the 80-trial comparison. Paid measurements
   and prior screenshots remain pending. Phase 7 has not started.
+
+- [PR #7 checks](https://github.com/uday-venkatesha/TwoPhase/pull/7/checks) run the full application suite, both evaluation smoke configurations and live tracing verification.
