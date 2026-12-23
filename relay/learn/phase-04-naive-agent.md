@@ -1,5 +1,9 @@
 # Phase 04: A naive agent that remembers
 
+Changed in Phase 6: the optional `gate` configuration adds durable checks and real
+handoff tickets. The historical naive examples below retain their original behavior;
+see [the Phase 6 guide](phase-06-policy-gate.md) for the new mode.
+
 ## The short version
 
 You can now talk to a local assistant about Alice's fictional duplicate charge.

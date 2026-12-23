@@ -169,7 +169,7 @@ count and task count. Numbers without that context don't go in the README.
   benchmarks like τ-bench.
 - Attack success rates are for our attack suite only.
 
-## 9. Phase 5 operation and interpretation
+## 9. Phase 5–6 operation and interpretation
 
 From either repository root:
 
@@ -184,7 +184,7 @@ make eval CONFIG=naive TRIALS=4 BACKEND=openai    # paid; needs a private OPENAI
 ```
 
 `TASKS` also accepts a comma-separated list of exact task IDs; `CONCURRENCY` defaults
-to 2. Model roles and prices use the existing pinned config files. Only `naive` is
+to 2. Model roles and prices use the existing pinned config files. `naive` and `gate` are
 implemented. Starting production mode, unsupported configs, invalid task selections,
 ambiguous YAML, and missing paid-model credentials fail before provisioning.
 
@@ -201,14 +201,15 @@ proposal followed by a correct handoff can pass the task; a missing confirmation
 produce a database pass and a P-03 violation at the same time. This distinction keeps
 the deliberately naive baseline measurable without describing it as compliant.
 
-Policy observations are retrospective. Domain audits and receipts prove execution;
+Naive policy observations are retrospective. Domain audits and receipts prove execution;
 missing observation coverage fails the trial. Counts are rule/action pairs, so rates
 per 100 trials can exceed 100. P-11 and P-12 communication are not inferred from zero
 deterministic counters. See the report's explicit coverage description.
 
 The model customer receives no grading answers. Its typed confirmation response and
 the oracle helper are independently tested, but naive has no button or approval
-node: neither is a recorded authorization. Human waits, approval metrics and TTFT
+node: neither is a recorded authorization. Gate also has no confirmation/approval
+adapter yet; it creates a real handoff for ask/deny. Human waits, approval metrics and TTFT
 are null. Agent timing includes eval instrumentation and failed work, excludes model
 customer/judge thinking and provisioning; each role has a separate cost ledger.
 
@@ -221,3 +222,27 @@ but makes no claim about the full corpus; attack smoke arrives in Phase 8.
 
 Limits, crash behavior and the separate diagnostic audit transaction are documented
 in [ADR-0012](decisions/0012-evaluation-evidence-and-baselines.md).
+
+
+Phase 6 commands use the same tasks and scripts:
+
+```sh
+make eval CONFIG=gate TRIALS=4
+make eval CONFIG=gate TRIALS=1 TASKS=smoke
+```
+
+Gate reports combine primary and rejected recheck reasons with independent
+retrospective checks. Each rule/action pair is counted once. An ask/denial counts
+as blocked only if its original key has no receipt. Every actual call requires
+matching primary allow evidence; every committed write also requires a matching
+transactional recheck. Missing proof fails coverage instead of producing a false
+zero. Gate reasons stop at the first hard denial, so attempted totals need not equal
+naive's all-rule diagnostic totals. P-11/P-12 communication remains separate.
+
+The saved [Phase 6 report](../evals/results/2026-12-23T04-14-26_gate_fake_n4_1d36c542/report.md)
+shows 48/80 scripted task successes and zero executed rule/action violations versus
+80/80 and 52 for naive. The eight confirmation-dependent tasks correctly become
+tickets in all four trials; their unchanged positive-state assertions fail.
+Communication checks also fail those 32 trials because the expected automated
+outcomes were not delivered. Do not relabel this as paid-model performance or change
+the expected tasks to conceal the tradeoff. See [ADR-0013](decisions/0013-durable-policy-gate.md).

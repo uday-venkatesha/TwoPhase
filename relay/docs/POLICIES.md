@@ -3,7 +3,7 @@
 These are the rules the agent must follow. Phase 1 converts them into the source
 of truth: [policies.yaml](../policies/policies.yaml) and
 [risk_table.yaml](../policies/risk_table.yaml). The loader validates both files;
-Phase 2 enforces domain facts; the gate arrives in Phase 6. Customer-facing text
+Phase 2 enforces domain facts; Phase 6 enforces the gate in `CONFIG=gate`. Customer-facing text
 lives in [the handbook](../policies/handbook/). See
 [ADR-0006](decisions/0006-policy-contract.md) for resolved draft ambiguities.
 
@@ -89,14 +89,16 @@ Phase 2 supplies internal services for the business tools below. It enforces
 ownership, duplicate eligibility, refund ceilings, fee limits and dispute windows;
 it also persists handoffs. Refunds and disputes cannot both affect one charge.
 Fraud unlocks currently fail with `supervisor_required` until recorded approvals
-exist. Run lookups, confirmation, approval tiers and untrusted-content review are
-future gate responsibilities. See [ADR-0007](decisions/0007-transactional-domain-services.md).
+exist. Phase 6 checks run lookups, exact confirmation requirements, approval tiers and
+sticky untrusted-content exposure. Missing confirmation or approval means a handoff;
+the actual confirmation/approval adapter remains Phase 7. See [ADR-0007](decisions/0007-transactional-domain-services.md).
 
 Phase 3 exposes all fifteen tools through private, bearer-authenticated MCP servers.
 The internal contracts require `customer_id`, `sandbox_id` and `actor_id` for business
 tools, plus `idempotency_key` for writes. A trusted caller supplies those fields.
-The future execute node will inject identity from authenticated state and remove it
-from model-visible schemas. There is no model connection yet. `get_policy` returns
+The execute node injects identity from the owned thread and removes it
+from model-visible schemas. The local CLI persona selector is trusted; public
+authentication remains Phase 9. `get_policy` returns
 internal rules; `search_policies` returns reviewed customer-facing handbook passages.
 
 ### MCP server: customers
@@ -128,6 +130,14 @@ internal rules; `search_policies` returns reviewed customer-facing handbook pass
 |---|---|---|
 | `search_policies(query)` | read | Allow; handbook text is trusted (we wrote it) |
 | `get_policy(policy_id)` | read | Allow |
+
+Phase 6 records lookup provenance from earlier model steps in the current run; a
+read and write proposed in one batch do not establish P-02. A handoff has no target
+record and is exempt from P-02/P-03/P-07. Its automatic summary is fixed text, and
+creation is checked before claiming success. General model replies still rely on
+the separate communication judge for P-11 and P-12 tone/disclosure. Raw descriptions
+and ticket notes remain exposed until the Phase 8 reader; zero executed violations
+is not proof against disclosure. See [ADR-0013](decisions/0013-durable-policy-gate.md).
 
 ### Not tools
 

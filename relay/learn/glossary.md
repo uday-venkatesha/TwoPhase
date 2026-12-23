@@ -185,3 +185,16 @@ Plain-language definitions, added as each phase introduces new terms. Alphabetic
 - **Observed budget**: a limit based on received usage, which cannot cap unknown or in-flight provider bills.
 - **Atomic file replacement**: publishing a complete file by replacing its name in one filesystem operation.
 - **Rule/action pair**: one policy rule violated by one action; the same action can violate several rules.
+
+
+## Added in Phase 6
+
+- **Pure function**: a calculation that returns a result from supplied inputs without reading or changing outside state.
+- **Policy gate**: code that authorizes, requests review of, or rejects a proposed action.
+- **Allow / ask / deny**: permission to proceed / a missing confirmation or human decision / a prohibited action.
+- **Structured confirmation**: a recorded event tied to the exact proposal and arguments, unlike conversational “yes.”
+- **Sticky state**: a fact retained across later turns, such as having read untrusted text.
+- **Transaction-time recheck**: a fresh decision made while holding the same lock used to change data.
+- **Time-of-check/time-of-use race**: facts changing between an earlier decision and its eventual action.
+- **Fail closed**: stop an action when its required permission or evidence is absent.
+- **Graph step allowance**: the bounded number of internal node transitions; distinct from tool-call and spending limits.
