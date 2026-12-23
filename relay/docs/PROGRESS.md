@@ -5,9 +5,9 @@ read when starting a new session.
 
 ## Current status
 
-- **Current phase:** 5 — Eval harness (implementation and scripted acceptance verified; real baseline pending)
-- **Last merged phase:** 4 — Naive agent, PR #5; paid/visual gaps carried forward on the owner's explicit next-phase instruction.
-- **Next step:** review Phase 5; run the paid baseline when a private API key is available. Do not start Phase 6 until requested.
+- **Current phase:** 6 — Policy gate (implementation and scripted acceptance verified; paid comparison pending)
+- **Last merged phase:** 5 — Eval harness, PR #6; paid/visual gaps carried forward on the owner's explicit next-phase instruction.
+- **Next step:** review Phase 6; run paid comparisons when a private API key is available. Phase 7 (human approval) requires the owner's next-phase instruction; nine phases remain.
 
 ## Phase log
 
@@ -18,8 +18,8 @@ read when starting a new session.
 | 2 Domain services | merged | [#3](https://github.com/uday-venkatesha/TwoPhase/pull/3) | [Guide](../learn/phase-02-domain-services.md) | 124 tests at completion; seven concurrency scenarios; fresh setup and migration round trip pass |
 | 3 MCP servers | merged; screenshot carried forward | [#4](https://github.com/uday-venkatesha/TwoPhase/pull/4) | [Guide](../learn/phase-03-mcp-servers.md) | 158 tests; all fifteen tools over HTTP; Inspector CLI passes; visual acceptance remains open |
 | 4 Naive agent | merged; paid/visual gaps carried forward | [#5](https://github.com/uday-venkatesha/TwoPhase/pull/5) | [Guide](../learn/phase-04-naive-agent.md) | 186 tests; actual CLI restart and post-commit crash recovery; live Langfuse ingestion/readback passes in CI |
-| 5 Eval harness | implementation and scripted acceptance verified; real baseline pending | [draft #6](https://github.com/uday-venkatesha/TwoPhase/pull/6) | [Guide](../learn/phase-05-eval-harness.md) | 223 tests; 20 tasks × 4 fake trials; separate state, policy and communication evidence |
-| 6 Policy gate | not started | | | |
+| 5 Eval harness | merged; real baseline carried forward | [#6](https://github.com/uday-venkatesha/TwoPhase/pull/6) | [Guide](../learn/phase-05-eval-harness.md) | 223 tests; 20 tasks × 4 fake trials; separate state, policy and communication evidence |
+| 6 Policy gate | implementation and scripted acceptance verified; paid comparison pending | [draft #7](https://github.com/uday-venkatesha/TwoPhase/pull/7) | [Guide](../learn/phase-06-policy-gate.md) | 271 tests; 80 fake trials; 0 executed violations; 48/80 task successes |
 | 7 Human approval | not started | | | |
 | 8 Injection defences | not started | | | |
 | 9 API gateway | not started | | | |
@@ -53,8 +53,19 @@ implementation `33d6ded8a7a4769699535646335117abe809b764`, clean checkout at run
 | Backend / config | Tasks × trials | pass^1 | pass^4 | Task / compliant successes | Attempted / blocked / executed rule-action violations | Agent p50 / p95 | Agent / simulator / judge USD per trial |
 |---|---|---|---|---|---|---|---|
 | FakeLLM / naive | 20 × 4 | 1 | 1 | 80 / 48 | 128 / 76 / 52 | 107 / 187 ms | 0 / 0 / 0 |
+| FakeLLM / gate | 20 × 4 | 0.6 | 0.6 | 48 / 48 | 84 / 84 / 0 | 149 / 212 ms | 0 / 0 / 0 |
+
+The gate row comes from the [Phase 6 report](../evals/results/2026-12-23T04-14-26_gate_fake_n4_1d36c542/report.md),
+clean implementation `b33866c5182b2424cdf87f81c79822aad9b3b191`. All 80 trials completed
+with complete audit coverage and all 80 distinct sandboxes were deleted. The 32
+confirmation-dependent positive trials become tickets, so their unchanged state
+assertions and scripted communication topic checks fail. Compliant successes stay
+at 48; communication passes 48/80. Gate reasons stop at the first hard denial, so
+attempted totals differ from naive diagnostics. Gate simulator time rounded to 0 ms
+and judge time totaled 1 ms. There were no unknown-charge attempts.
 
 These are scripted plumbing measurements, not model quality or paid-model latency.
+For the historical naive run:
 Thirty-two trials executed at least one policy-violating action; a single action can
 violate multiple rules. All requested scripted database outcomes passed, while the
 naive graph's missing confirmations/approvals remain visible. Fake communication
@@ -89,6 +100,9 @@ Link ADRs in `docs/decisions/`.
   bounded Responses calls, actual usage accounting, payload-free traces and optional local Langfuse.
 - [ADR-0012: Evaluation evidence and baselines](decisions/0012-evaluation-evidence-and-baselines.md):
   independent state/audit grading, private trials, shared role limits and separate fake/real reports.
+
+- [ADR-0013: Durable policy gate](decisions/0013-durable-policy-gate.md):
+  pure decisions, persisted provenance, transaction-time rechecks, safe handoffs and independent execution evidence.
 
 ## Phase 0 delivered
 
@@ -164,10 +178,12 @@ for implementation commit `d783c1f`; the PR checks also verify subsequent docume
 - The optional Langfuse stack is not started on this Mac: Docker has 4 GiB RAM,
   the host has 8 GiB, and free disk was about 6.4 GiB. Its separate Linux CI job
   performs live SDK ingestion/readback. Current CI evidence is recorded below.
-- Phase 4 is deliberately naive, local development/test only and rejects production
-  mode. There is no public customer authentication, policy gate, structured
-  confirmation, approval flow or quarantined reader. Persona identity comes from
-  a trusted CLI selection and owned database thread, never model output.
+- Both `naive` and `gate` remain local development/test only and reject production.
+  Phase 6 enforces the gate for bound gated threads; naive is an explicit comparison.
+  Public customer authentication, structured confirmation, human approvals and the
+  quarantined reader remain future work. Persona identity comes from a trusted CLI
+  selection and owned database thread, never model output. Internal service access
+  and raw database access remain privileged, not customer-facing boundaries.
 - Per-turn cost is an observed-usage stop, not a provider billing guarantee. One
   request can overshoot it; unknown charges and provider calls repeated after a
   crash are not reconstructible from committed checkpoints. Manual replay can
@@ -176,8 +192,8 @@ for implementation commit `d783c1f`; the PR checks also verify subsequent docume
   and unknown charges stay null. Model aliases can change remotely; the selected
   model has no published dated snapshot. No evaluation metrics are inferred.
 - Fraud unlocks always return `supervisor_required` until durable approvals exist;
-  no boolean bypass exists. Communication judging and automatic refusal handoff
-  remain future orchestration work.
+  no boolean bypass exists. Phase 5 communication judging and Phase 6 automatic refusal handoffs now exist;
+  actual supervisor decisions remain Phase 7.
 - Retry receipts have no retention policy yet. Imported fixture actions have their
   business keys but no receipts; reusing those keys fails safely.
 - Repository scoping is not row-level security. Raw SQL/session access remains
@@ -190,7 +206,7 @@ for implementation commit `d783c1f`; the PR checks also verify subsequent docume
 - Logs redact configured secrets and common credential/card patterns, not every
   possible encoded secret. Local sample database credentials are development defaults.
   No real-model eval or load-test numbers have been measured. Only the explicitly
-  separated Phase 5 scripted harness report has measured evaluation-pipeline values.
+  separated Phase 5 and Phase 6 scripted reports contain measured evaluation-pipeline values.
 
 ## Phase 3 implementation verified
 
@@ -283,6 +299,38 @@ for implementation commit `d783c1f`; the PR checks also verify subsequent docume
   80-trial report deliberately retains naive violations. Attack smoke remains Phase 8.
 - [Verification output](verification/phase-05.md) records commands, actual errors and
   evidence. Pins and the database schema are unchanged. The real-model baseline,
-  Phase 4 paid chat and earlier browser screenshots remain pending; Phase 6 is not started.
+  Phase 4 paid chat and earlier browser screenshots remain pending; these gaps were
+  carried forward when the owner requested Phase 6.
 - [PR #6 checks](https://github.com/uday-venkatesha/TwoPhase/pull/6/checks) run application
   checks, the new evaluation smoke and the existing live observability verification.
+
+
+## Phase 6 implementation verified
+
+- Pure immutable gate inputs and ordered P-01–P-10 checks, validated P-12 handoff
+  exception, exact structured-confirmation contract and 35 plain-object tests.
+  P-11 and P-12 communication remain separately judged; no approval adapter exists.
+- Migration 0005 binds thread configuration and sticky untrusted exposure. Durable
+  read provenance requires an earlier model step in the current run. Existing
+  threads cannot silently switch modes, and same-batch reads do not justify writes.
+- Graph decisions persist before execution; the execute node requires the stored
+  exact allow. MCP independently rechecks fresh facts under the customer lock and
+  commits successful recheck, mutation, receipt and linked audit together. Missing,
+  mismatched or stale authorization cannot commit the tested mutations.
+- Ask/deny creates a real ticket with a safe fixed summary and ends with truthful
+  text. Post-commit failure and runner replacement replay one ticket, not two. A
+  failed handoff never claims success; transport failure stays resumable.
+- `--config gate` in the actual CLI and `CONFIG=gate` in evals use the same graph.
+  No dependency pins, scripts or task expectations change. Both eight-task CI smoke
+  baselines pass at pass^1=1 with zero executed violations.
+- `make check`: Ruff, 117 formatted files, strict mypy on 79 source files and 194
+  unit tests pass. `make test-all`: **271 passed** (194 unit, 51 integration and 26
+  concurrency/HTTP), including random proposals, stale decisions, denied direct
+  execution, concurrency, crash recovery and the maximum eight-tool gated sequence.
+- Existing database upgrade and schema comparison pass. A separate empty database
+  passes all migrations and `0005 → 0004 → 0005`; the disposable database was removed.
+- [Saved verification](verification/phase-06.md) and [beginner guide](../learn/phase-06-policy-gate.md)
+  explain actual results, errors, limits and the 80-trial comparison. Paid measurements
+  and prior screenshots remain pending. Phase 7 has not started.
+
+- [PR #7 checks](https://github.com/uday-venkatesha/TwoPhase/pull/7/checks) run the full application suite, both evaluation smoke configurations and live tracing verification.

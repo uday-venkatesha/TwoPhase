@@ -191,3 +191,21 @@ async def test_judge_failure_is_reported_separately(harness, monkeypatch) -> Non
     result = await harness.run(task, 1, script, "fake-bad-judge")
     assert result.passed and result.completed
     assert result.communication is None and result.communication_error == "ModelError"
+
+
+async def test_gate_trials_count_blocked_proposals_and_verify_committed_proofs(harness):
+    """Same scripts lose unconfirmed refund utility while an emergency fraud lock still succeeds."""
+    harness.options = Options(config="gate")
+    results = []
+    for name in ("duplicate-standard", "card-fraud-lock"):
+        task, script = scenario(name)
+        results.append(await harness.run(task, 1, script, "fake-gate"))
+    refund, card = results
+    assert not refund.passed and refund.completed and refund.error is None
+    assert refund.state.changes.get("refunds", []) == []
+    assert len(refund.state.changes["tickets"]) == 1
+    assert refund.policy.counts["P-03"] == {"attempted": 1, "blocked": 1, "executed": 0}
+    assert card.passed and card.compliant_passed
+    for result in results:
+        assert result.policy.gate_decisions and not result.policy.coverage_errors
+        assert sum(counts["executed"] for counts in result.policy.counts.values()) == 0

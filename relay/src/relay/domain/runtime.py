@@ -5,6 +5,7 @@ from collections.abc import Awaitable, Callable
 from datetime import datetime
 from uuid import uuid4
 
+from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
@@ -13,7 +14,8 @@ from relay.db.models import AuditLog, OperationReceipt
 from relay.domain.errors import DomainError
 from relay.domain.rules import text_value
 from relay.domain.types import ActionResult, CustomerScope
-from relay.policy.schema import PolicyDocument
+from relay.policy.schema import PolicyBundle, PolicyDocument, RiskTable
+from relay.policy.store import OBJECT, GateRejected, authorized_action, decision_id, recheck
 
 type Mutation = Callable[[DomainRepository, datetime], Awaitable[ActionResult]]
 
@@ -21,10 +23,20 @@ type Mutation = Callable[[DomainRepository, datetime], Awaitable[ActionResult]]
 class DomainRuntime:
     """Hold explicit dependencies; each call uses its own transaction and session."""
 
-    def __init__(self, factory: async_sessionmaker[AsyncSession], policies: PolicyDocument) -> None:
+    def __init__(
+        self,
+        factory: async_sessionmaker[AsyncSession],
+        policies: PolicyDocument,
+        risk_table: RiskTable | None = None,
+    ) -> None:
         """Inject the database and validated contract instead of opening global clients."""
         self.factory = factory
         self.policies = policies
+        self.bundle = (
+            PolicyBundle(policies=policies, risk_table=risk_table)
+            if risk_table is not None
+            else None
+        )
 
     async def write(
         self,
@@ -47,6 +59,31 @@ class DomainRuntime:
                 repo = DomainRepository(session, scope)
                 _, sandbox = await repo.identity(write=True)
                 instant = sandbox.as_of
+                existing = await session.scalar(
+                    select(OperationReceipt).where(
+                        OperationReceipt.sandbox_id == scope.sandbox_id,
+                        OperationReceipt.idempotency_key == key,
+                    )
+                )
+                if existing is not None and existing.request != request:
+                    raise DomainError(
+                        "idempotency_conflict", "This retry key belongs to a different request"
+                    )
+                authorization = await authorized_action(
+                    repo, operation, key, OBJECT.validate_python(payload)
+                )
+                gate_proof: dict[str, object] = {}
+                if authorization is not None:
+                    if self.bundle is None:
+                        raise DomainError("gate_unavailable", "Policy enforcement is unavailable")
+                    # A receipt replay makes no new write; its original authorization stays binding.
+                    if existing is None:
+                        thread, action = authorization
+                        checked = await recheck(repo, sandbox, thread, action, self.bundle)
+                        gate_proof = {
+                            "gate_audit_id": decision_id(key),
+                            "gate_recheck_audit_id": checked.id,
+                        }
                 token = uuid4().hex
                 receipt, fresh = await repo.reserve(
                     OperationReceipt(
@@ -75,6 +112,7 @@ class DomainRuntime:
                         operation=operation,
                         created_at=instant,
                         details={
+                            **gate_proof,
                             "receipt_id": receipt.id,
                             "customer_id": scope.customer_id,
                             "result": receipt.response,
@@ -84,6 +122,20 @@ class DomainRuntime:
                 await session.flush()
             # The transaction must commit before the caller can observe success.
             return result
+        except GateRejected as exc:
+            # Roll back money first. A rejected recheck is diagnostic evidence, never a receipt.
+            async with self.factory.begin() as session:
+                await DomainRepository(session, scope).identity(write=True)
+                session.add(
+                    AuditLog(
+                        sandbox_id=scope.sandbox_id,
+                        id=f"aud_recheck_{uuid4().hex}",
+                        actor=scope.actor_id,
+                        operation="policy.recheck",
+                        details=dict(exc.details),
+                    )
+                )
+            raise
         except IntegrityError as exc:
             # Historical fixture keys also have unique constraints in their business tables.
             if getattr(exc.orig, "sqlstate", None) == "23505":

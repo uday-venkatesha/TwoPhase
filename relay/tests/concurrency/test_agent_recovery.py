@@ -29,7 +29,7 @@ PROJECT = Path(__file__).resolve().parents[2]
 
 
 @asynccontextmanager
-async def environment(tmp_path):
+async def environment(tmp_path, agent_config="naive"):
     """Give each test a private thread, committed sandbox and real HTTP tool catalog."""
     async with live_servers() as (urls, headers):
         settings = Settings(
@@ -44,7 +44,7 @@ async def environment(tmp_path):
         engine = create_engine(settings)
         factory = session_factory(engine)
         store = ThreadStore(factory)
-        thread = await store.create("cus_alice", "fake", "fake-alice-v1")
+        thread = await store.create("cus_alice", "fake", "fake-alice-v1", agent_config=agent_config)
         models, rates = load_configuration(PROJECT)
         tracer = Tracer(directory=settings.trace_dir)
         try:
@@ -59,6 +59,7 @@ async def environment(tmp_path):
                         models,
                         tracer,
                         backend="fake",
+                        agent_config=agent_config,
                         after_tool=after_tool,
                     )
 

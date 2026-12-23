@@ -2,17 +2,21 @@
 
 This is the full design. `AGENTS.md` has the short version and the rules.
 
-**Current implementation (Phase 5):** a development/test CLI runs the deliberately
-naive two-node `agent → execute → agent` loop against private MCP tools. Each thread
-owns a cloned fictional sandbox and durable Postgres checkpoints. A verified token,
-policy gate, quarantined reader, approvals, workers, customer API and UI remain
-future work. The production design below is not a claim that these protections
-already exist. See [ADR-0010](decisions/0010-naive-agent-and-recovery.md).
-The evaluation harness runs this same graph and real HTTP MCP tools across twenty
-typed tasks with private trial sandboxes. Retrospective database/audit graders and
-a separate communication judge measure outcomes; they do not authorize or block
-actions. Scripted verification and real-model results have separate report pointers.
-See [ADR-0012](decisions/0012-evaluation-evidence-and-baselines.md).
+**Current implementation (Phase 6):** the development/test CLI supports the
+explicit naive comparison and a gated `agent → gate → execute` loop against private
+MCP tools. Each thread owns a fictional sandbox, durable Postgres checkpoints and
+an immutable configuration choice. Gate decisions and read provenance persist;
+write services recheck authorization under the customer lock. Ask/deny creates a
+real handoff. Public authentication, confirmation, human approvals, the quarantined
+reader, workers, customer API and UI remain future work. The full production design
+below is not a claim that those protections already exist. See
+[ADR-0013](decisions/0013-durable-policy-gate.md).
+
+The evaluation harness runs the same selected graph and real HTTP MCP tools across
+twenty typed tasks with private trial sandboxes. Independent database/audit graders
+and a separate communication judge measure outcomes; the selected runtime gate
+supplies enforcement. Scripted verification and real-model results have separate
+report pointers. See [ADR-0012](decisions/0012-evaluation-evidence-and-baselines.md).
 
 ---
 
@@ -208,8 +212,30 @@ Checks run in this order, and the first `deny` wins:
 Every decision is written to the audit log with the rule IDs that fired. Policy
 violations in evals are counted from these rows.
 
-The gate is pure: `decide(action, state, facts) -> GateDecision`. Database reads
+The gate is pure: `decide(action, state, facts, bundle) -> GateDecision`. Database reads
 happen before it is called. That makes it unit-testable with plain objects.
+
+Phase 6 implements this in the local `gate` configuration. `ask` and `deny` create
+an actual handoff ticket and end with a fixed truthful reply; approval and customer
+confirmation nodes remain Phase 7. Read contracts and forbidden context arguments
+are checked before dispatch. Validated handoffs are exempt from target lookup,
+confirmation and untrusted-content approval so escalation can proceed.
+
+Migration 0005 binds each thread to `naive` or `gate` and stores sticky
+`untrusted_seen`. Successful read events persist before their content returns to
+the model. Only reads from earlier model steps in the same run establish lookup;
+sibling calls in one batch do not. Each proposal is checkpointed, reviewed and
+recorded in `policy.gate` before execution. The executor requires the matching
+stored allow; the MCP domain runtime independently rechecks fresh facts under the
+customer lock. Its allow, business mutation, receipt and business audit commit
+together. A rejected recheck rolls back the write and then records diagnostic
+evidence in another transaction. An existing receipt replays without a new write.
+
+The graph's effective step allowance is the configured 25 plus at most eight
+extra gate steps. The original eight-tool, ten-model-call, 120-second and spending
+budgets remain. See [ADR-0013](decisions/0013-durable-policy-gate.md) for the deliberate
+local naive comparison and the limits of the internal-service trust boundary.
+
 
 ---
 
@@ -429,7 +455,8 @@ published and validated. Body size is capped at 64 KiB and Host/Origin checks
 restrict browser access. These controls authenticate the calling service, not a
 customer. Phase 4 strips identity and retry keys from model-visible schemas,
 rejects forged identity arguments and injects trusted thread ownership at execution.
-No policy gate or approval flow exists.
+Phase 6 adds optional `--config gate` with durable enforcement and automatic handoffs;
+`naive` remains the explicit comparison. No confirmation or approval flow exists yet.
 
 The Phase 4 checkpointer saves proposals and deterministic caller retry keys before
 tool execution, synchronously. A process restart replays any interrupted node with

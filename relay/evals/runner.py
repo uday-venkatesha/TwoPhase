@@ -75,7 +75,7 @@ def provenance(project: Path, options: Options, selection: str, directory: Path)
                 for path in inputs
             },
             "spend_limit": "Observed usage only; in-flight or failed attempts may add unreported provider charges. Per-model rate limits are shared across roles/trials in this process.",
-            "confirmation_approval_adapter": "Unavailable in naive. Typed simulator button contract and oracle are tested independently; neither creates durable approvals.",
+            "confirmation_approval_adapter": "Unavailable in naive and gate. Phase 6 escalates ask/deny to a real ticket; typed simulator contracts do not create durable approvals.",
         }
     )
 
@@ -92,7 +92,8 @@ async def evaluate(
         raise ValueError(
             "Set OPENAI_API_KEY privately in relay/.env to measure the real-model baseline"
         )
-    baseline = OBJECT.validate_json((project / "evals/baseline.json").read_text())
+    baseline_name = "baseline-gate.json" if options.config == "gate" else "baseline.json"
+    baseline = OBJECT.validate_json((project / "evals" / baseline_name).read_text())
     task_selection = (
         ",".join(str(value) for value in baseline["task_ids"])
         if selection == "smoke" and isinstance(baseline["task_ids"], list)
@@ -184,7 +185,7 @@ async def evaluate(
 def main() -> None:
     """Expose honest free defaults; paid measurement is always selected explicitly."""
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--config", choices=["naive"], default="naive")
+    parser.add_argument("--config", choices=["naive", "gate"], default="naive")
     parser.add_argument("--backend", choices=["fake", "openai"], default="fake")
     parser.add_argument("--trials", type=int, default=4)
     parser.add_argument("--concurrency", type=int, default=2)

@@ -1,5 +1,9 @@
 # Phase 5: A repeatable exam for the assistant
 
+Changed in Phase 6: the optional `gate` configuration adds durable checks and real
+handoff tickets. The historical naive examples below retain their original behavior;
+see [the Phase 6 guide](phase-06-policy-gate.md) for the new mode.
+
 ## The short version
 
 We built a repeatable practice exam for the bank assistant. It checks what actually

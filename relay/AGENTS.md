@@ -234,7 +234,7 @@ or source. Known traps:
 
 ## 12. Commands
 
-Available after Phase 5 implementation, from either Git's root or `relay/`:
+Available after Phase 6 implementation, from either Git's root or `relay/`:
 
 ```
 make setup        # install locked Python deps and pre-commit hooks; create .env if absent
@@ -250,7 +250,7 @@ make inspector    # pinned developer UI; requires Node 24.22.1 and npm 11.19.1
 make observability-up     # optional independent Langfuse stack; adequate Docker resources required
 make observability-check  # export synthetic spans and require server readback
 make observability-down   # stop only the optional tracing stack, retaining volumes
-make eval CONFIG=naive TRIALS=4 # free scripted harness verification; BACKEND=openai for paid measurement
+make eval CONFIG=gate TRIALS=4 # free scripted gate verification; CONFIG=naive for the comparison
 ```
 
 From `relay/`, `uv run --locked relay chat --as cus_alice --fake` runs the scripted
@@ -275,8 +275,10 @@ uses JavaScript dependencies; product frontend dependencies arrive in Phase 12.
 The optional Langfuse Compose profile is separate from ordinary `make up`; see
 ADR-0011 for pins, credentials and resource constraints. Keep this list accurate.
 Phase 5 starts private temporary MCP servers automatically. `TASKS=smoke TRIALS=1`
-runs the eight-task fake CI gate. Only `CONFIG=naive` exists; its diagnostic policy
-grader does not enforce a gate. Fake reports use `latest-fake.json`, never real
+runs the eight-task fake CI gate. `CONFIG=naive` preserves the diagnostic baseline. `CONFIG=gate` enforces durable
+decisions, rechecks writes under the customer lock, and creates tickets for asks/denials.
+The CLI accepts `--config gate`; existing threads cannot change configuration.
+Structured confirmation/approval remain Phase 7; production is disabled for both. Fake reports use `latest-fake.json`, never real
 `latest.json`. See ADR-0012 before interpreting task success versus policy compliance.
 
 ---

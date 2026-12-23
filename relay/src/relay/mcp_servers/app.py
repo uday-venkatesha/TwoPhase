@@ -30,7 +30,7 @@ def create_application(name: ServerName, settings: Settings) -> ASGIApp:
     bundle = load_policies(settings.project_dir / "policies")
     engine = create_engine(settings)
     factory = session_factory(engine)
-    runtime = DomainRuntime(factory, bundle.policies)
+    runtime = DomainRuntime(factory, bundle.policies, bundle.risk_table)
     search: PolicySearch | None = None
 
     def search_provider() -> PolicySearch:
