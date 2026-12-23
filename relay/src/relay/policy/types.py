@@ -30,6 +30,19 @@ class Confirmation(ValueModel):
     confirmed_at: AwareDatetime
 
 
+class ApprovalGrant(ValueModel):
+    """Represent an exact recorded approval, never a model-supplied permission flag."""
+
+    sandbox_id: str
+    customer_id: str
+    proposal_key: str
+    tool: str
+    arguments: JsonObject
+    role: Literal["approver", "supervisor"]
+    reviewed_rules: tuple[RuleId, ...]
+    approved_at: AwareDatetime
+
+
 class GateState(ValueModel):
     """Supply only trusted ownership and provenance gathered before this proposal."""
 
@@ -37,6 +50,7 @@ class GateState(ValueModel):
     looked_up: frozenset[str] = frozenset()
     untrusted_seen: bool = False
     confirmation: Confirmation | None = None
+    approval: ApprovalGrant | None = None
 
 
 class OwnedFact(ValueModel):

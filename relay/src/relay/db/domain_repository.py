@@ -1,6 +1,7 @@
 """Customer-scoped queries and retry receipts used by the internal domain services."""
 
 from datetime import datetime, timedelta
+from typing import Literal
 
 from sqlalchemy import Select, func, select, text
 from sqlalchemy.dialects.postgresql import insert
@@ -30,6 +31,7 @@ class DomainRepository:
         """Bind a single transaction to one trusted identity."""
         self.session = session
         self.scope = scope
+        self.approval_role: Literal["approver", "supervisor"] | None = None
 
     def owned[T: Card | Charge | Refund | Fee | FeeReversal | Dispute | Ticket](
         self, model: type[T]

@@ -27,7 +27,7 @@ class ThreadStore:
         backend: str,
         model_name: str,
         *,
-        agent_config: Literal["naive", "gate"] = "naive",
+        agent_config: Literal["naive", "gate", "gate_hitl"] = "naive",
         prepare: Callable[[AsyncSession, str], Awaitable[None]] | None = None,
     ) -> AgentThread:
         """Clone fictional data and bind the selected customer persona atomically."""

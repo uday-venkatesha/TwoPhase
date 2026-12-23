@@ -13,23 +13,29 @@ from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 from relay.db.domain_repository import DomainRepository
 from relay.db.models import (
     AgentThread,
+    ApprovalRequest,
     AuditLog,
     Card,
     Charge,
+    ConfirmationRequest,
     Dispute,
     Fee,
     FeeReversal,
     Refund,
     Sandbox,
+    User,
 )
 from relay.domain.errors import DomainError
 from relay.domain.types import CustomerScope
 from relay.llm.types import JsonObject
 from relay.policy.gate import decide
+from relay.policy.human import review_amount
 from relay.policy.schema import PolicyBundle
 from relay.policy.types import (
+    ApprovalGrant,
     CardFact,
     ChargeFact,
+    Confirmation,
     DisputeFact,
     FeeFact,
     GateDecision,
@@ -148,9 +154,86 @@ async def load_state(repo: DomainRepository, thread: AgentThread, key: str) -> G
         index, ids = row.details.get("model_index"), row.details.get("read_ids")
         if type(index) is int and index < parts.model_index and isinstance(ids, list):
             looked_up.update(record_id for record_id in ids if isinstance(record_id, str))
-    # No confirmation/approval row adapter exists in Phase 6; chat and model arguments cannot fill it.
-    return GateState(
+    state = GateState(
         scope=repo.scope, looked_up=frozenset(looked_up), untrusted_seen=thread.untrusted_seen
+    )
+    if thread.agent_config != "gate_hitl":
+        return state
+    for model, status in ((ConfirmationRequest, "confirmed"), (ApprovalRequest, "approved")):
+        request = await repo.session.scalar(
+            select(model).where(
+                model.sandbox_id == repo.scope.sandbox_id,
+                model.thread_id == thread.id,
+                model.customer_id == repo.scope.customer_id,
+                model.idempotency_key == key,
+                model.status == status,
+            )
+        )
+        if request is None or request.decided_at is None:
+            continue
+        action = ProposedAction.model_validate_json(json.dumps(request.action))
+        sandbox = await repo.session.get(Sandbox, repo.scope.sandbox_id)
+        assert sandbox is not None
+        if request.amount_cents != review_amount(action, await load_facts(repo, sandbox)):
+            continue
+        actor = await repo.session.get(User, (repo.scope.sandbox_id, request.decided_by))
+        if actor is None:
+            continue
+        values = dict(
+            sandbox_id=repo.scope.sandbox_id,
+            customer_id=repo.scope.customer_id,
+            proposal_key=key,
+            tool=action.tool,
+            arguments=action.arguments,
+        )
+        if isinstance(request, ConfirmationRequest):
+            if (
+                actor.id == repo.scope.actor_id
+                and actor.role == "customer"
+                and actor.customer_id == repo.scope.customer_id
+            ):
+                state = state.model_copy(
+                    update={
+                        "confirmation": Confirmation.model_validate_json(
+                            json.dumps(
+                                {
+                                    **values,
+                                    "source": "structured_event",
+                                    "confirmed_at": request.decided_at.isoformat(),
+                                }
+                            )
+                        )
+                    }
+                )
+        elif isinstance(request, ApprovalRequest) and (
+            actor.role == "supervisor"
+            or (actor.role == "approver" and request.required_role == "approver")
+        ):
+            grant = ApprovalGrant.model_validate_json(
+                json.dumps(
+                    {
+                        **values,
+                        "role": request.required_role,
+                        "reviewed_rules": request.reasons,
+                        "approved_at": request.decided_at.isoformat(),
+                    }
+                )
+            )
+            state = state.model_copy(update={"approval": grant})
+    return state
+
+
+async def latest_decision(repo: DomainRepository, key: str) -> AuditLog | None:
+    """Find the newest primary decision for this exact scoped proposal, retaining earlier asks."""
+    return await repo.session.scalar(
+        select(AuditLog)
+        .where(
+            AuditLog.sandbox_id == repo.scope.sandbox_id,
+            AuditLog.operation == "policy.gate",
+            AuditLog.details["retry_key"].astext == key,
+        )
+        .order_by(AuditLog.created_at.desc(), AuditLog.id.desc())
+        .limit(1)
     )
 
 
@@ -184,14 +267,14 @@ class GateRejected(DomainError):
 
 async def authorized_action(
     repo: DomainRepository, operation: str, key: str, payload: JsonObject
-) -> tuple[AgentThread, ProposedAction] | None:
+) -> tuple[AgentThread, ProposedAction, str] | None:
     """Require persisted allow evidence for gated threads, including direct execute-node retries."""
     if not key.startswith("thr_"):
         return None
     thread = await owned_thread(repo, key)
     if thread.agent_config == "naive":
         return None
-    audit = await repo.session.get(AuditLog, (repo.scope.sandbox_id, decision_id(key)))
+    audit = await latest_decision(repo, key)
     action = ProposedAction(
         tool=operation, arguments=payload, key=key, proposed_at=datetime.now(UTC)
     )
@@ -208,7 +291,7 @@ async def authorized_action(
             and same_json(stored.arguments, payload)
             and decision.verdict == "allow"
         ):
-            return thread, stored
+            return thread, stored, audit.id
     # Do not reveal whether another thread or a differently-shaped proposal was present.
     decision = GateDecision(
         verdict="deny",
@@ -234,7 +317,7 @@ async def recheck(
     thread: AgentThread,
     action: ProposedAction,
     bundle: PolicyBundle,
-) -> AuditLog:
+) -> tuple[AuditLog, GateState]:
     """Re-evaluate under the same customer lock as the mutation; never trust an old allow alone."""
     state, facts = await load_state(repo, thread, action.key), await load_facts(repo, sandbox)
     result = decide(action, state, facts, bundle)
@@ -249,7 +332,7 @@ async def recheck(
         details=dict(details),
     )
     repo.session.add(row)
-    return row
+    return row, state
 
 
 class GateStore:
@@ -265,7 +348,7 @@ class GateStore:
             repo = DomainRepository(session, scope)
             _, sandbox = await repo.identity(write=True)
             thread = await owned_thread(repo, action.key)
-            if thread.agent_config != "gate":
+            if thread.agent_config not in ("gate", "gate_hitl"):
                 raise DomainError("gate_context_invalid", "Thread does not use the policy gate")
             existing = await session.get(AuditLog, (scope.sandbox_id, decision_id(action.key)))
             if existing is not None:
@@ -277,19 +360,31 @@ class GateStore:
                     raise DomainError(
                         "gate_proposal_conflict", "This proposal key belongs to another action"
                     )
-                return GateDecision.model_validate_json(json.dumps(existing.details["decision"]))
+                if thread.agent_config == "gate":
+                    return GateDecision.model_validate_json(
+                        json.dumps(existing.details["decision"])
+                    )
             state, facts = (
                 await load_state(repo, thread, action.key),
                 await load_facts(repo, sandbox),
             )
             decision = decide(action, state, facts, self.bundle)
+            details = evidence(action, decision, state, facts)
+            audit_id = decision_id(action.key)
+            if existing is not None:
+                if same_json(existing.details, details):
+                    return decision
+                audit_id = decision_id(action.key + ":" + json.dumps(details, sort_keys=True))
+                if await session.get(AuditLog, (scope.sandbox_id, audit_id)) is not None:
+                    return decision
             session.add(
                 AuditLog(
                     sandbox_id=scope.sandbox_id,
-                    id=decision_id(action.key),
+                    id=audit_id,
+                    created_at=datetime.now(UTC),
                     actor=scope.actor_id,
                     operation="policy.gate",
-                    details=dict(evidence(action, decision, state, facts)),
+                    details=dict(details),
                 )
             )
         return decision
