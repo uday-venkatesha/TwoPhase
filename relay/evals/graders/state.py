@@ -32,6 +32,8 @@ def grade_state(task: Task, before: Snapshot, after: Snapshot) -> StateGrade:
     errors: list[str] = []
     changes: dict[str, list[JsonObject]] = {}
     for table, old_rows in before.rows.items():
+        if table in ("confirmations", "approvals", "resume_jobs"):
+            continue  # The independent human-decision grader checks these operational records.
         if table in ("audit_log", "operation_receipts"):
             for key, old in old_rows.items():
                 if after.rows[table].get(key) != old:

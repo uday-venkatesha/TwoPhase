@@ -12,17 +12,20 @@ from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from evals.fixtures import Snapshot, apply_seed, snapshot
 from evals.graders.communication import judge_communication, scripted_judgment
+from evals.graders.human import grade_humans
 from evals.graders.policy import grade_policy
 from evals.graders.state import grade_state
 from evals.recording import RecordingTools
 from evals.report import Trial, role_cost
 from evals.schema import FakeScript, Task
-from evals.simulator.customer import CustomerSimulator, persona_for
+from evals.simulator.customer import CustomerSimulator, oracle_decision, persona_for
 from relay.agent.graph import Tools
 from relay.agent.runner import AgentRunner
+from relay.agent.state import AgentState
 from relay.agent.threads import ThreadStore
+from relay.approvals.service import ReviewService
 from relay.config import Settings
-from relay.db.models import AgentThread, Sandbox
+from relay.db.models import AgentThread, ApprovalRequest, Sandbox
 from relay.llm.client import (
     Backend,
     FakeLLM,
@@ -33,7 +36,7 @@ from relay.llm.client import (
     tool_reply,
 )
 from relay.llm.config import Models, role_rates
-from relay.llm.types import Contract, ModelReply
+from relay.llm.types import Contract, ModelReply, ToolCall
 from relay.observability.tracing import Tracer
 from relay.policy.loader import load_policies
 
@@ -41,8 +44,9 @@ from relay.policy.loader import load_policies
 class Options(Contract):
     """Bound trial count, concurrency, elapsed time and observed spending before provisioning."""
 
-    config: Literal["naive", "gate"] = "naive"
+    config: Literal["naive", "gate", "gate_hitl"] = "naive"
     backend: Literal["fake", "openai"] = "fake"
+    approver: Literal["oracle", "lazy"] = "oracle"
     trials: int = Field(default=4, ge=1, le=8)
     concurrency: int = Field(default=2, ge=1, le=8)
     trial_timeout_seconds: int = Field(default=180, ge=1, le=600)
@@ -133,7 +137,13 @@ class Harness:
                         else text_reply(step.text or "")
                         for n, step in enumerate(script.steps)
                     ]
-                    tools = RecordingTools(self.tools, self.factory, task, self.policy)
+                    tools = RecordingTools(
+                        self.tools,
+                        self.factory,
+                        task,
+                        self.policy,
+                        human_in_loop=self.options.config == "gate_hitl",
+                    )
                     runner = AgentRunner(
                         self.settings,
                         store,
@@ -176,6 +186,10 @@ class Harness:
                             result.agent_ms = (result.agent_ms or 0) + (
                                 time.monotonic_ns() - start
                             ) // 1000000
+                        phase = "review"
+                        state = await self.resume_reviews(
+                            runner, thread, state, result, task, script, traces
+                        )
                         result.transcript.append({"role": "assistant", "content": state.output})
                         if state.status != "complete":
                             raise ValueError("Agent run reached its configured limit")
@@ -206,8 +220,15 @@ class Harness:
                         after = await snapshot(self.factory, thread.sandbox_id)
                         result.state = grade_state(task, before, after)
                         result.policy = grade_policy(
-                            task, before, after, gated=self.options.config == "gate"
+                            task,
+                            before,
+                            after,
+                            gated=self.options.config != "naive",
+                            human_in_loop=self.options.config == "gate_hitl",
                         )
+                        if self.options.config == "gate_hitl":
+                            result.approvals = grade_humans(task, before, after, self.policy)
+                            result.policy.coverage_errors.extend(result.approvals.coverage_errors)
                     if result.policy.coverage_errors:
                         result.error = result.error or "grade:incomplete_audit_coverage"
                         result.completed = False
@@ -278,6 +299,113 @@ class Harness:
                     except Exception as exc:
                         result.cleanup_error = type(exc).__name__
         return result
+
+    async def resume_reviews(
+        self,
+        runner: AgentRunner,
+        thread: AgentThread,
+        state: AgentState,
+        result: Trial,
+        task: Task,
+        script: FakeScript,
+        traces: dict[str, Tracer],
+    ) -> AgentState:
+        """Use actual structured controls and role-checked service decisions to release each pause."""
+        reviews = ReviewService(self.factory)
+        for _index in range(self.models.run.max_tool_calls * 2):
+            if state.status not in ("awaiting_confirmation", "awaiting_approval"):
+                return state
+            if state.waiting_id is None:
+                raise ValueError("Paused run has no review identifier")
+            self._budget(traces)
+            result.transcript.append({"role": "assistant", "content": state.output})
+            started = time.monotonic_ns()
+            try:
+                if state.status == "awaiting_confirmation":
+                    scripted = tool_reply(
+                        "customer_turn",
+                        {
+                            "message": "",
+                            "done": not script.confirm_proposals,
+                            "confirm_proposal_id": state.waiting_id
+                            if script.confirm_proposals
+                            else None,
+                        },
+                        "call_confirmation",
+                    )
+                    simulator = CustomerSimulator(
+                        self.model("simulator", [scripted], "fake-confirmation"),
+                        traces["simulator"],
+                        persona_for(task),
+                    )
+                    sim_started = time.monotonic_ns()
+                    try:
+                        with traces["simulator"].run(
+                            thread_id=thread.id,
+                            run_id=f"run_confirmation_{uuid4().hex}",
+                            sandbox_id=thread.sandbox_id,
+                        ):
+                            response = await simulator.respond(
+                                result.transcript, 0, proposal_id=state.waiting_id
+                            )
+                    finally:
+                        result.simulator_ms += (time.monotonic_ns() - sim_started) // 1000000
+                    accepted = response.confirm_proposal_id == state.waiting_id
+                    if not accepted and not response.done:
+                        raise ValueError(
+                            "Customer did not choose the displayed confirmation control"
+                        )
+                    await reviews.confirm(
+                        runner.store.scope(thread), state.waiting_id, accepted=accepted
+                    )
+                    result.transcript.append(
+                        {
+                            "role": "user",
+                            "content": "Confirmed the displayed action."
+                            if accepted
+                            else "Declined the displayed action.",
+                        }
+                    )
+                else:
+                    async with self.factory() as session:
+                        request = await session.get(
+                            ApprovalRequest, (thread.sandbox_id, state.waiting_id)
+                        )
+                        if request is None:
+                            raise ValueError("Approval request missing")
+                        call = ToolCall.model_validate(
+                            {
+                                "name": request.action["tool"],
+                                "arguments": request.action["arguments"],
+                                "call_id": "approver",
+                            }
+                        )
+                        actor = (
+                            "usr_supervisor"
+                            if request.required_role == "supervisor"
+                            else "usr_approver"
+                        )
+                    approved = oracle_decision(task.approver_oracle, call, self.options.approver)
+                    await reviews.decide(
+                        thread.sandbox_id,
+                        state.waiting_id,
+                        actor,
+                        approved=approved,
+                        note=f"Simulated {self.options.approver} review of the exact proposal.",
+                    )
+            finally:
+                result.human_wait_ms += (time.monotonic_ns() - started) // 1000000
+            self._budget(traces)
+            started = time.monotonic_ns()
+            try:
+                state = await runner.run(thread.id, task.seed.customer)
+            finally:
+                result.agent_ms = (result.agent_ms or 0) + (
+                    time.monotonic_ns() - started
+                ) // 1000000
+        if state.status in ("awaiting_confirmation", "awaiting_approval"):
+            raise ValueError("Review pause limit reached")
+        return state
 
     def _budget(self, traces: dict[str, Tracer]) -> None:
         if (

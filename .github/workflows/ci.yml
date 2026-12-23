@@ -48,6 +48,8 @@ jobs:
         run: make test-all
       - name: Check eight-task gated evaluation
         run: make eval CONFIG=gate TRIALS=1 TASKS=smoke BACKEND=fake
+      - name: Check eight-task human approval evaluation
+        run: make eval CONFIG=gate_hitl TRIALS=1 TASKS=smoke BACKEND=fake APPROVER=oracle
       - name: Check eight-task evaluation baseline
         run: make eval CONFIG=naive TRIALS=1 TASKS=smoke BACKEND=fake
       - name: Show service logs on failure

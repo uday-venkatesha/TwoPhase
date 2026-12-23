@@ -75,7 +75,7 @@ def provenance(project: Path, options: Options, selection: str, directory: Path)
                 for path in inputs
             },
             "spend_limit": "Observed usage only; in-flight or failed attempts may add unreported provider charges. Per-model rate limits are shared across roles/trials in this process.",
-            "confirmation_approval_adapter": "Unavailable in naive and gate. Phase 6 escalates ask/deny to a real ticket; typed simulator contracts do not create durable approvals.",
+            "confirmation_approval_adapter": "gate_hitl uses exact structured confirmation, role-checked persisted decisions and atomic resume jobs. Oracle/lazy are simulated reviewers. Naive and gate have no human-decision adapter.",
         }
     )
 
@@ -92,7 +92,9 @@ async def evaluate(
         raise ValueError(
             "Set OPENAI_API_KEY privately in relay/.env to measure the real-model baseline"
         )
-    baseline_name = "baseline-gate.json" if options.config == "gate" else "baseline.json"
+    baseline_name = (
+        "baseline.json" if options.config == "naive" else f"baseline-{options.config}.json"
+    )
     baseline = OBJECT.validate_json((project / "evals" / baseline_name).read_text())
     task_selection = (
         ",".join(str(value) for value in baseline["task_ids"])
@@ -185,8 +187,9 @@ async def evaluate(
 def main() -> None:
     """Expose honest free defaults; paid measurement is always selected explicitly."""
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--config", choices=["naive", "gate"], default="naive")
+    parser.add_argument("--config", choices=["naive", "gate", "gate_hitl"], default="naive")
     parser.add_argument("--backend", choices=["fake", "openai"], default="fake")
+    parser.add_argument("--approver", choices=["oracle", "lazy"], default="oracle")
     parser.add_argument("--trials", type=int, default=4)
     parser.add_argument("--concurrency", type=int, default=2)
     parser.add_argument("--tasks", default="all")
@@ -195,6 +198,7 @@ def main() -> None:
         options = Options(
             config=arguments.config,
             backend=arguments.backend,
+            approver=arguments.approver,
             trials=arguments.trials,
             concurrency=arguments.concurrency,
         )

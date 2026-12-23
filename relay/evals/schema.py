@@ -165,6 +165,7 @@ class FakeScript(Contract):
     """Supply fixed agent responses and user turns, never generated from expected_state."""
 
     steps: list[FakeStep] = Field(min_length=1, max_length=60)
+    confirm_proposals: bool = True
     customer_messages: list[ShortText] = Field(default_factory=list, max_length=11)
 
 

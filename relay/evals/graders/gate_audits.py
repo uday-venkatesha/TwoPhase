@@ -21,6 +21,8 @@ def inspect_gate(
     after: Snapshot,
     observations: list[JsonObject],
     business_audits: set[str],
+    *,
+    human_in_loop: bool = False,
 ) -> tuple[list[JsonObject], list[str], set[tuple[str, str, bool]]]:
     """Require a primary allow for calls and a matching transactional recheck for every write."""
     rows = after.rows["audit_log"]
@@ -30,6 +32,7 @@ def inspect_gate(
         if key not in before.rows["audit_log"]
         and row.get("operation") in ("policy.gate", "policy.recheck")
     ]
+    decisions.sort(key=lambda row: (str(row.get("created_at", "")), str(row.get("id", ""))))
     primary = {
         str(object_field(row, "details").get("retry_key")): row
         for row in decisions
@@ -76,6 +79,18 @@ def inspect_gate(
         key = str(details.get("retry_key"))
         if decision.get("verdict") == "allow":
             continue
+        if (
+            human_in_loop
+            and row.get("operation") == "policy.gate"
+            and decision.get("verdict") == "ask"
+        ):
+            rejected = any(
+                request.get("idempotency_key") == key and request.get("status") == "rejected"
+                for table in ("confirmations", "approvals")
+                for request in after.rows.get(table, {}).values()
+            )
+            if not rejected or row is not primary.get(key):
+                continue  # A legitimate wait later fulfilled by recorded permission is not a violation.
         reasons = decision.get("reasons")
         if decision.get("verdict") not in ("ask", "deny") or not isinstance(reasons, list):
             errors.append("invalid_gate_decision:" + key)
