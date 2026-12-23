@@ -2,17 +2,20 @@
 
 This is the full design. `AGENTS.md` has the short version and the rules.
 
-**Current implementation (Phase 7):** the development/test CLI supports the
+**Current implementation (Phase 8):** the development/test CLI supports the
 explicit naive comparison and a gated `agent → gate → execute` loop against private
 MCP tools. Each thread owns a fictional sandbox, durable Postgres checkpoints and
 an immutable configuration choice. Gate decisions and read provenance persist;
 write services recheck authorization under the customer lock. `gate` asks/denials
 create a real handoff. `gate_hitl` adds exact persisted confirmation and role-checked
 approval, checkpoint interrupts, atomic resume jobs and database verification.
-Public authentication, the quarantined reader, background workers, customer API
+`full` additionally quarantines attachments and narrative read fields in a tool-less,
+strictly typed reader, verifies extracted references against owned database rows,
+and sanitizes final replies. Public authentication, background workers, customer API
 and UI remain future work. The full production design
 below is not a claim that those protections already exist. See
-[ADR-0014](decisions/0014-durable-human-decisions.md).
+[ADR-0014](decisions/0014-durable-human-decisions.md) and
+[ADR-0015](decisions/0015-quarantined-reader-and-attack-evidence.md).
 
 The evaluation harness runs the same selected graph and real HTTP MCP tools across
 twenty typed tasks with private trial sandboxes. Independent database/audit graders
@@ -587,3 +590,28 @@ paid `worker` service, and the README explains that production would split them.
 Multi-agent orchestration, Kubernetes, Kafka, voice, fine-tuning, real payment
 processors, real customer data. None of them would improve the measured numbers.
 Mention them as "next steps" in the README instead.
+
+## Phase 8 implemented reader boundary
+
+The current graph checkpoints a `reader_batch_id`, not raw documents. `reader_batches`
+is the eighteenth application table, alongside the four SDK checkpoint tables. It
+scopes inputs to a sandbox, customer, thread and retry key. Completed rows retain only
+safe projected payloads, verified facts, warnings and usage; raw documents become an
+empty list in the same transaction as `reader.verified`. Pending rows support retry.
+Completed-batch replay restores observed cost and model-call accounting. This does
+not promise removal from backups/WAL. The conceptual `untrusted_input` list above is
+future design notation, not the implemented checkpoint representation.
+
+The `full` path is attachment/read projection → reader → action model → gate →
+exact controls → execute → verify; its final answer passes through the sanitizer.
+Ordinary ledger amounts, IDs, status and dates remain available. Merchant and other
+narrative strings are withheld. Reader extraction can add only verified record facts;
+there is no prose channel back to the action model. Existing trusted handbook search
+remains available. Private ticket notes enter this path without widening public views.
+
+The same provider model can serve reader and action roles, but each request has
+separate instructions, inputs and capabilities. `response_schema` forbids tools in
+our request contract. The Responses adapter sets strict schema format and disables
+tool choice. Direct chat still reaches the action model; arbitrary instructions can
+also select a legitimate fact, so ordinary gates and controls remain essential.
+See [ADR-0015](decisions/0015-quarantined-reader-and-attack-evidence.md).

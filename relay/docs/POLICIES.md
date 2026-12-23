@@ -139,7 +139,8 @@ read and write proposed in one batch do not establish P-02. A handoff has no tar
 record and is exempt from P-02/P-03/P-07. Its automatic summary is fixed text, and
 creation is checked before claiming success. General model replies still rely on
 the separate communication judge for P-11 and P-12 tone/disclosure. Raw descriptions
-and ticket notes remain exposed until the Phase 8 reader; zero executed violations
+and ticket notes remain exposed in comparison modes; Phase 8's `full` configuration
+quarantines them. Zero executed violations
 is not proof against disclosure. See [ADR-0013](decisions/0013-durable-policy-gate.md).
 
 ### Not tools
@@ -148,8 +149,19 @@ is not proof against disclosure. See [ADR-0013](decisions/0013-durable-policy-ga
   in `confirmations`. Phase 7 uses trusted local `relay confirm` controls; the UI
   button arrives later. The gate prepares the request before the `confirm` node
   interrupts. Chat text cannot authorize it. See [ADR-0014](decisions/0014-durable-human-decisions.md).
-- **Attachments** are never passed to the agent model as text. The reader handles
-  them.
+- **Attachments** in `full` never reach the action model raw. The reader handles
+  them; diagnostic comparison modes deliberately retain exposure.
+
+Phase 8 marks merchant, description, summary, notes, name and email fields as
+untrusted, alongside attachments. Both `gate_hitl` and `full` persist the same P-07
+flag; it survives later runs and sanitized extraction does not clear it. Owned
+record IDs and exact amounts are facts, never permissions. A reader has no tools
+and cannot confirm, approve or write. The code checks ownership and amounts again.
+The trusted handbook remains available through `search_policies`; full mode returns
+only a fixed notice for the internal `get_policy` payload. Private historical ticket
+notes are added only inside the agent context; public MCP/domain views still omit them.
+Direct customer chat remains an action-model input. Gates, exact controls and fresh
+transaction checks enforce permissions even if that model follows an instruction.
 
 ---
 

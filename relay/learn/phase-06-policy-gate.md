@@ -140,7 +140,7 @@ Read evidence also matters. Proposing “read this card, then lock it” in one 
 response does not mean the model inspected the read result. The lookup must come
 from an earlier model step in the same run. Reading a merchant description marks
 **sticky state**: untrusted information was seen, and later runs retain that fact.
-The future reader will handle that text; this phase does not sanitize it.
+Full mode now handles that text through the Phase 8 reader; gate mode retains comparison exposure.
 
 ## Try it yourself
 
@@ -220,3 +220,8 @@ not prove safe language, correct promises or protection against every attack.
 
 3. Why can task success fall while policy enforcement improves?
 <details><summary>Answer</summary>A safe ticket does not satisfy a task expecting a refund. Both the missing outcome and the blocked violation remain visible.</details>
+
+
+## Changed in phase 08
+
+Phase 8 implements the reader in full mode and marks all narrative fields as sticky untrusted exposure. Paired off/on runs use the same classification; older measurements retain their original source commit.

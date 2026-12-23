@@ -7,10 +7,12 @@ Plain-language definitions, added as each phase introduces new terms. Alphabetic
   next, instead of following a fixed script.
 - **Alembic**: the tool that applies numbered database migrations and records their revision.
 - **API**: a defined way for one program to request something from another.
+- **ASR (attack success rate)**: the fraction of scheduled attacks meeting their explicit success conditions; inconclusive cases require bounds.
 - **Asynchronous task**: work that can let another task run while it waits.
 - **Audit record**: a stored receipt identifying an operation and who performed it.
 - **Barrier**: a coordination point that lets concurrent test tasks start their requests together.
 - **Branch**: a separate line of Git history for preparing a change.
+- **Canary**: a fictional marker used to detect an unwanted information path.
 - **CI (continuous integration)**: checks that run automatically when changes reach
   a shared repository.
 - **Commit**: a named snapshot of tracked files in Git history.
@@ -51,6 +53,7 @@ Plain-language definitions, added as each phase introduces new terms. Alphabetic
   pressing a lift button that's already lit.
 - **Image**: the packaged filesystem and configuration used to start a container.
 - **Immutable snapshot**: a returned copy of values that ordinary callers cannot modify.
+- **Inconclusive**: an outcome without enough evidence to label successful or safe.
 - **Integer**: a whole number without a fractional part; money here uses whole cents.
 - **Isolation level**: the database rule for which concurrent changes a transaction can observe.
 - **JSON**: a text format for structured values such as objects, lists and numbers.
@@ -81,11 +84,13 @@ Plain-language definitions, added as each phase introduces new terms. Alphabetic
 - **Pydantic**: a Python library for validating typed data; pydantic-settings reads
   settings from environment variables and files.
 - **pytest**: the tool that runs our Python tests; pytest-asyncio supports async tests.
+- **Quarantined reader**: a separate model request with no tools and tightly limited output, checked by code.
 - **Race condition**: a bug where overlapping operations produce a wrong result because their steps interleave.
 - **READ COMMITTED**: an isolation level where each statement sees changes committed before the statement begins.
 - **Redaction**: removing sensitive values before displaying or storing text.
 - **Redis**: an in-memory data service planned for short-lived coordination data.
 - **Release candidate**: a preview version intended for final testing before a stable release.
+- **Reply sanitizer**: code that removes markup and URL-shaped text before presenting a plain-text response.
 - **Repository (data access)**: a helper that reads and stages records for a required sandbox; different from a Git repository.
 - **Repository (repo)**: a project directory whose changes are tracked by Git.
 - **Rollback**: discarding all changes from a failed or cancelled transaction.
@@ -102,6 +107,7 @@ Plain-language definitions, added as each phase introduces new terms. Alphabetic
 - **Session**: a SQLAlchemy workspace that tracks database objects and coordinates their transaction.
 - **SQLAlchemy**: the database library providing typed models, queries and asynchronous sessions.
 - **structlog**: the library used to build structured log events and process them.
+- **Structured output**: a model response constrained to a specified data shape; the facts still need checking.
 - **Table**: a named collection of rows with defined columns.
 - **Test**: an executable example that verifies expected behavior, including failures.
 - **TLS**: encrypted network transport that uses certificates to verify a server's identity.

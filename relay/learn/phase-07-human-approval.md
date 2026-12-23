@@ -200,7 +200,7 @@ mistakes. A **lazy reviewer** approves everything. Full definitions are in the
 ## How this connects
 
 Phase 6 supplied deterministic checks. Phase 7 adds persistent human controls and
-recovery. Phase 8 will isolate untrusted text; it has not started. Claims, leases,
+recovery. Phase 8 now isolates untrusted text in full mode. Claims, leases,
 public login and the UI remain later work. The private paid-model key is still
 absent, so no paid comparison is claimed.
 
@@ -214,3 +214,8 @@ absent, so no paid comparison is claimed.
 
 3. Can a supervisor approve any possible refund?
 <details><summary>Answer</summary>No. Exact authority covers specified review requirements; ownership, eligibility, amount checks and customer consent still apply.</details>
+
+
+## Changed in phase 08
+
+Phase 8 adds full mode on top of these exact controls. Raw narrative text is quarantined before the action model, but typed facts never replace permission or clear P-07. Private-key measurements are recorded in the Phase 8 verification report.

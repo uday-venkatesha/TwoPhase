@@ -8,6 +8,6 @@ setup up down check migrate seed test-all model-setup index-policies search-setu
 observability-setup observability-up observability-down observability-check:
 	$(MAKE) -C relay $@
 
-.PHONY: eval
-eval:
+.PHONY: eval attack
+eval attack:
 	$(MAKE) -C relay $@
