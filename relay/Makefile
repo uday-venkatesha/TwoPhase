@@ -65,6 +65,7 @@ TRIALS ?= 4
 TASKS ?= all
 BACKEND ?= fake
 CONCURRENCY ?= 2
+APPROVER ?= oracle
 .PHONY: eval
 eval:
-	$(UV) run --locked python -m evals.runner --config "$(CONFIG)" --trials "$(TRIALS)" --tasks "$(TASKS)" --backend "$(BACKEND)" --concurrency "$(CONCURRENCY)"
+	$(UV) run --locked python -m evals.runner --config "$(CONFIG)" --trials "$(TRIALS)" --tasks "$(TASKS)" --backend "$(BACKEND)" --concurrency "$(CONCURRENCY)" --approver "$(APPROVER)"

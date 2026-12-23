@@ -174,7 +174,7 @@ These protect real money in a real product. Never weaken them, even to make a te
   handler contains business logic. The policy gate is pure functions over plain data,
   so it can be tested without a database or a model.
 - IDs are prefixed strings: `cus_`, `card_`, `usr_`, `ch_`, `rf_`, `fee_`, `fr_`,
-  `dsp_`, `tkt_`, `aud_`, `op_`, `thr_`, `run_`, `apr_`, `job_`, `sbx_`.
+  `dsp_`, `tkt_`, `aud_`, `op_`, `thr_`, `run_`, `cfm_`, `apr_`, `job_`, `sbx_`.
 - Every module and public function has a docstring. Comments explain *why*, not *what*.
 - Structured JSON logs via `structlog`, with `request_id`, `thread_id` and `run_id` on
   every line. No `print`.
@@ -234,7 +234,7 @@ or source. Known traps:
 
 ## 12. Commands
 
-Available after Phase 6 implementation, from either Git's root or `relay/`:
+Available after Phase 7 implementation, from either Git's root or `relay/`:
 
 ```
 make setup        # install locked Python deps and pre-commit hooks; create .env if absent
@@ -250,7 +250,8 @@ make inspector    # pinned developer UI; requires Node 24.22.1 and npm 11.19.1
 make observability-up     # optional independent Langfuse stack; adequate Docker resources required
 make observability-check  # export synthetic spans and require server readback
 make observability-down   # stop only the optional tracing stack, retaining volumes
-make eval CONFIG=gate TRIALS=4 # free scripted gate verification; CONFIG=naive for the comparison
+make eval CONFIG=gate_hitl TRIALS=4 # scripted human controls; naive/gate preserve comparisons
+make eval CONFIG=gate_hitl TRIALS=4 APPROVER=lazy # expose incorrect reviewer decisions
 ```
 
 From `relay/`, `uv run --locked relay chat --as cus_alice --fake` runs the scripted
@@ -278,7 +279,10 @@ Phase 5 starts private temporary MCP servers automatically. `TASKS=smoke TRIALS=
 runs the eight-task fake CI gate. `CONFIG=naive` preserves the diagnostic baseline. `CONFIG=gate` enforces durable
 decisions, rechecks writes under the customer lock, and creates tickets for asks/denials.
 The CLI accepts `--config gate`; existing threads cannot change configuration.
-Structured confirmation/approval remain Phase 7; production is disabled for both. Fake reports use `latest-fake.json`, never real
+`CONFIG=gate_hitl` adds durable confirmation, review and verification. `relay confirm`,
+`relay approvals` and `relay decide` are trusted local controls; `relay chat --config
+gate_hitl --thread thr_... --resume` consumes recorded decisions. Claims/leases remain
+Phase 11; production is disabled for all three configurations. Fake reports use `latest-fake.json`, never real
 `latest.json`. See ADR-0012 before interpreting task success versus policy compliance.
 
 ---

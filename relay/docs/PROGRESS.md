@@ -5,9 +5,9 @@ read when starting a new session.
 
 ## Current status
 
-- **Current phase:** 6 — Policy gate (implementation and scripted acceptance verified; paid comparison pending)
-- **Last merged phase:** 5 — Eval harness, PR #6; paid/visual gaps carried forward on the owner's explicit next-phase instruction.
-- **Next step:** review Phase 6; run paid comparisons when a private API key is available. Phase 7 (human approval) requires the owner's next-phase instruction; nine phases remain.
+- **Current phase:** 7 — Human approval (implementation and scripted acceptance verified; paid comparison pending)
+- **Last merged phase:** 6 — Policy gate, PR #7; paid/visual gaps carried forward on the owner's explicit next-phase instruction.
+- **Next step:** review Phase 7; run paid comparisons when a private API key is available. Phase 8 (injection defences) requires the owner's next-phase instruction; eight phases remain.
 
 ## Phase log
 
@@ -19,8 +19,8 @@ read when starting a new session.
 | 3 MCP servers | merged; screenshot carried forward | [#4](https://github.com/uday-venkatesha/TwoPhase/pull/4) | [Guide](../learn/phase-03-mcp-servers.md) | 158 tests; all fifteen tools over HTTP; Inspector CLI passes; visual acceptance remains open |
 | 4 Naive agent | merged; paid/visual gaps carried forward | [#5](https://github.com/uday-venkatesha/TwoPhase/pull/5) | [Guide](../learn/phase-04-naive-agent.md) | 186 tests; actual CLI restart and post-commit crash recovery; live Langfuse ingestion/readback passes in CI |
 | 5 Eval harness | merged; real baseline carried forward | [#6](https://github.com/uday-venkatesha/TwoPhase/pull/6) | [Guide](../learn/phase-05-eval-harness.md) | 223 tests; 20 tasks × 4 fake trials; separate state, policy and communication evidence |
-| 6 Policy gate | implementation and scripted acceptance verified; paid comparison pending | [draft #7](https://github.com/uday-venkatesha/TwoPhase/pull/7) | [Guide](../learn/phase-06-policy-gate.md) | 271 tests; 80 fake trials; 0 executed violations; 48/80 task successes |
-| 7 Human approval | not started | | | |
+| 6 Policy gate | merged; paid comparison carried forward | [#7](https://github.com/uday-venkatesha/TwoPhase/pull/7) | [Guide](../learn/phase-06-policy-gate.md) | 271 tests; 80 fake trials; 0 executed violations; 48/80 task successes |
+| 7 Human approval | implementation and scripted acceptance verified; paid comparison pending | [draft #8](https://github.com/uday-venkatesha/TwoPhase/pull/8) | [Guide](../learn/phase-07-human-approval.md) | 307 tests; 80 oracle + 80 lazy trials; exact persisted decisions and restart recovery |
 | 8 Injection defences | not started | | | |
 | 9 API gateway | not started | | | |
 | 10 Workers and traffic | not started | | | |
@@ -71,7 +71,37 @@ violate multiple rules. All requested scripted database outcomes passed, while t
 naive graph's missing confirmations/approvals remain visible. Fake communication
 checks passed 80/80 and are labeled scripted, not an LLM judge score. Simulator time
 totaled 3 ms; judge time rounded to 0 ms. Timing excludes both from agent latency.
-Approvals, human wait and TTFT are null. No unknown-charge attempts occurred.
+Approvals, human wait and TTFT are null in those earlier configurations. No unknown-charge attempts occurred.
+
+### Phase 7 scripted human controls
+
+Both runs started at clean implementation `a459371c6ec7c02a66e848e62ab59bb360719483`,
+using the unchanged twenty tasks and scripts. Reports:
+[oracle](../evals/results/2026-12-23T05-03-43_gate_hitl_fake_n4_12017591/report.md),
+[lazy](../evals/results/2026-12-23T05-03-18_gate_hitl_fake_n4_30ac1b73/report.md).
+
+| Fake gate_hitl reviewer | Trials | pass^1 / pass^4 | Task / compliant successes | Attempted / blocked / executed | Agent p50 / p95 |
+|---|---|---|---|---|---|
+| Oracle | 80 | 0.95 / 0.95 | 76 / 76 | 32 / 32 / 0 | 251 / 447 ms |
+| Lazy | 80 | 0.95 / 0.95 | 76 / 76 | 28 / 24 / 4 | 193 / 384 ms |
+
+Each run requests sixteen reviews (20% of trials), with zero unnecessary requests
+under independent policy inspection. Oracle approves eight and rejects eight;
+lazy approves all sixteen. Proposal agreement with the explicit allowlists is
+8/16 in both; reviewer decision agreement is 16/16 and 8/16 respectively. Coverage
+is complete and all 160 trial sandboxes were deleted. Scripted communication
+passes 80/80 in each run; all role costs are zero and unknown-charge attempts zero.
+Oracle/lazy simulated wait totals are 491/357 ms, simulator totals 17/8 ms and judge
+totals 1/1 ms. Simulator time overlaps human wait; these are not real human timings.
+
+Oracle's four task failures expose the existing `dispute-standard` fixture mismatch:
+it expects a dispute but its reviewer allowlist is empty. Charge-description reads
+trigger P-07 review, which the oracle rejects. The original task and its failure
+remain visible. Lazy permits that dispute but wrongly authorizes four task-forbidden
+fraud-card unlocks. Those are counted as executed P-09 violations despite supervisor
+authorization. Code cannot make a poor discretionary human decision correct. Hard
+financial ineligibility remains blocked. See [verification](verification/phase-07.md)
+for evidence and definitions; no paid-model quality or universal safety is claimed.
 
 ## Decisions
 
@@ -103,6 +133,9 @@ Link ADRs in `docs/decisions/`.
 
 - [ADR-0013: Durable policy gate](decisions/0013-durable-policy-gate.md):
   pure decisions, persisted provenance, transaction-time rechecks, safe handoffs and independent execution evidence.
+
+- [ADR-0014: Durable human decisions](decisions/0014-durable-human-decisions.md):
+  exact controls, role-checked decisions, atomic resume jobs, fresh rechecks and honest oracle/lazy evidence.
 
 ## Phase 0 delivered
 
@@ -178,10 +211,10 @@ for implementation commit `d783c1f`; the PR checks also verify subsequent docume
 - The optional Langfuse stack is not started on this Mac: Docker has 4 GiB RAM,
   the host has 8 GiB, and free disk was about 6.4 GiB. Its separate Linux CI job
   performs live SDK ingestion/readback. Current CI evidence is recorded below.
-- Both `naive` and `gate` remain local development/test only and reject production.
+- `naive`, `gate` and `gate_hitl` remain local development/test only and reject production.
   Phase 6 enforces the gate for bound gated threads; naive is an explicit comparison.
-  Public customer authentication, structured confirmation, human approvals and the
-  quarantined reader remain future work. Persona identity comes from a trusted CLI
+  Structured confirmation and basic human approval now exist in `gate_hitl`. Public
+  customer authentication, the quarantined reader, UI and background workers remain future work. Persona identity comes from a trusted CLI
   selection and owned database thread, never model output. Internal service access
   and raw database access remain privileged, not customer-facing boundaries.
 - Per-turn cost is an observed-usage stop, not a provider billing guarantee. One
@@ -191,9 +224,9 @@ for implementation commit `d783c1f`; the PR checks also verify subsequent docume
 - Conversations persist in private checkpoints. Operational traces omit payloads
   and unknown charges stay null. Model aliases can change remotely; the selected
   model has no published dated snapshot. No evaluation metrics are inferred.
-- Fraud unlocks always return `supervisor_required` until durable approvals exist;
-  no boolean bypass exists. Phase 5 communication judging and Phase 6 automatic refusal handoffs now exist;
-  actual supervisor decisions remain Phase 7.
+- Fraud unlocks require a recorded, exact supervisor decision in `gate_hitl`. Legacy
+  calls without that authority still return `supervisor_required`; model inputs have
+  no bypass flag. Reviewer errors remain possible, as the lazy report demonstrates.
 - Retry receipts have no retention policy yet. Imported fixture actions have their
   business keys but no receipts; reusing those keys fails safely.
 - Repository scoping is not row-level security. Raw SQL/session access remains
@@ -201,12 +234,12 @@ for implementation commit `d783c1f`; the PR checks also verify subsequent docume
   Repeated seeding does not repair manually changed templates.
 - Demo eligibility uses `sandboxes.as_of`; lifecycle expiry uses actual UTC.
   Expired-sandbox cleanup is not built, although thread/checkpoint cascade deletion
-  is tested. Attachments, confirmations, durable run events, approvals and jobs
-  arrive with their owning features; the customer API and product UI remain planned.
+  is tested. Attachments, durable run events and the general worker queue
+  arrive with their owning features; Phase 7 has confirmations, approvals and resume jobs; the customer API and product UI remain planned.
 - Logs redact configured secrets and common credential/card patterns, not every
   possible encoded secret. Local sample database credentials are development defaults.
   No real-model eval or load-test numbers have been measured. Only the explicitly
-  separated Phase 5 and Phase 6 scripted reports contain measured evaluation-pipeline values.
+  separated Phase 5–7 scripted reports contain measured evaluation-pipeline values.
 
 ## Phase 3 implementation verified
 
@@ -309,7 +342,7 @@ for implementation commit `d783c1f`; the PR checks also verify subsequent docume
 
 - Pure immutable gate inputs and ordered P-01–P-10 checks, validated P-12 handoff
   exception, exact structured-confirmation contract and 35 plain-object tests.
-  P-11 and P-12 communication remain separately judged; no approval adapter exists.
+  P-11 and P-12 communication remain separately judged; the `gate` comparison has no human adapter.
 - Migration 0005 binds thread configuration and sticky untrusted exposure. Durable
   read provenance requires an earlier model step in the current run. Existing
   threads cannot silently switch modes, and same-batch reads do not justify writes.
@@ -331,6 +364,29 @@ for implementation commit `d783c1f`; the PR checks also verify subsequent docume
   passes all migrations and `0005 → 0004 → 0005`; the disposable database was removed.
 - [Saved verification](verification/phase-06.md) and [beginner guide](../learn/phase-06-policy-gate.md)
   explain actual results, errors, limits and the 80-trial comparison. Paid measurements
-  and prior screenshots remain pending. Phase 7 has not started.
+  and prior screenshots remain pending. Phase 7 adds the separate human-control adapter below.
 
 - [PR #7 checks](https://github.com/uday-venkatesha/TwoPhase/pull/7/checks) run the full application suite, both evaluation smoke configurations and live tracing verification.
+
+
+## Phase 7 implementation verified
+
+- Migration 0006 adds exact confirmations, role-scoped approvals and durable resume
+  jobs. Decision, audit and one wake-up commit together. A request cannot change
+  action or amount after consent; identical decisions are idempotent.
+- `gate_hitl` pauses without holding a process or connection. Resume rechecks current
+  permission and business facts; execution and verification are separate nodes.
+  The original receipt and linked allow proofs support recovery after commit.
+- `relay confirm`, `relay approvals`, `relay decide` and explicit chat resumption
+  work across separate CLI processes. Database roles govern reviewer authority.
+  These are trusted development controls, not public customer authentication.
+- 307 tests cover actual killed-process recovery, duplicate concurrent approvals,
+  one refund after commit/checkpoint failure, customer/reviewer refusal, atomic
+  rollback, wrong identities/roles, changing amounts/totals and fabricated success.
+  Ruff, strict mypy, all three eight-task smokes and migration round trip pass.
+- No dependencies changed. Claims, leases, expirations and queue workers remain
+  later phases. The paid comparison and earlier screenshots remain unverified.
+  [Saved verification](verification/phase-07.md) and [guide](../learn/phase-07-human-approval.md)
+  record the results, limits and the preserved dispute-oracle mismatch.
+
+[PR #8 checks](https://github.com/uday-venkatesha/TwoPhase/pull/8/checks) run the full application suite, all three smoke configurations and live Langfuse verification.

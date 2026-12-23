@@ -33,6 +33,9 @@ class AgentState(BaseModel):
     gate_action: PendingCall | None = None
     gate_decision: GateDecision | None = None
     blocked_decision: GateDecision | None = None
+    waiting_id: str | None = None
+    waiting_kind: Literal["confirmation", "approval"] | None = None
+    verification_result: JsonObject | None = None
     model_index: int = 0
     model_calls_used: int = 0
     tool_calls_used: int = 0
@@ -40,7 +43,9 @@ class AgentState(BaseModel):
     input_tokens: int = 0
     output_tokens: int = 0
     elapsed_ms: int = 0
-    status: Literal["running", "complete", "limited"] = "running"
+    status: Literal[
+        "running", "complete", "limited", "awaiting_confirmation", "awaiting_approval"
+    ] = "running"
     output: str = ""
 
     @field_validator("gate_decision", "blocked_decision", mode="before")

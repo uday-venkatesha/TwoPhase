@@ -192,9 +192,21 @@ Plain-language definitions, added as each phase introduces new terms. Alphabetic
 - **Pure function**: a calculation that returns a result from supplied inputs without reading or changing outside state.
 - **Policy gate**: code that authorizes, requests review of, or rejects a proposed action.
 - **Allow / ask / deny**: permission to proceed / a missing confirmation or human decision / a prohibited action.
-- **Structured confirmation**: a recorded event tied to the exact proposal and arguments, unlike conversational “yes.”
+- **Structured confirmation**: a recorded event tied to the displayed request, exact action, resolved amount and owner; conversational “yes” does not count.
 - **Sticky state**: a fact retained across later turns, such as having read untrusted text.
 - **Transaction-time recheck**: a fresh decision made while holding the same lock used to change data.
 - **Time-of-check/time-of-use race**: facts changing between an earlier decision and its eventual action.
 - **Fail closed**: stop an action when its required permission or evidence is absent.
 - **Graph step allowance**: the bounded number of internal node transitions; distinct from tool-call and spending limits.
+
+
+## Phase 7 terms
+
+- **Interrupt:** a saved graph pause that ends execution until explicit resumption; the paused node reruns from its beginning.
+- **Resume job:** a durable instruction that a recorded decision is ready for its waiting graph.
+- **Atomic decision:** the human decision, audit and resume job commit together or none commit.
+- **Approval grant:** permission bound to the exact proposal, reviewed rules and sufficient stored reviewer role.
+- **Verification node:** code that checks the actual receipt, authorization evidence and resulting business record before reporting success.
+- **Oracle reviewer:** a simulated reviewer that matches explicit allowed-action patterns in a task; incorrect fixtures can make this oracle wrong.
+- **Lazy reviewer:** a simulated reviewer that approves every request, exposing judgment-dependent mistakes.
+- **Decision accuracy:** decisions agreeing with the task's explicit oracle divided by all decided requests; it is not measured human ability.

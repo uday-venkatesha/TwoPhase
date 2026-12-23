@@ -91,6 +91,23 @@ def is_confirmed(action: ProposedAction, state: GateState) -> bool:
     )
 
 
+def approval_covers(action: ProposedAction, state: GateState, rule: RuleId, role: str) -> bool:
+    """Accept only the exact action and reviewed rule with adequate recorded reviewer authority."""
+    grant = state.approval
+    return bool(
+        grant is not None
+        and (grant.sandbox_id, grant.customer_id)
+        == (state.scope.sandbox_id, state.scope.customer_id)
+        and grant.proposal_key == action.key
+        and grant.tool == action.tool
+        and json.dumps(grant.arguments, sort_keys=True)
+        == json.dumps(action.arguments, sort_keys=True)
+        and grant.approved_at > action.proposed_at
+        and rule in grant.reviewed_rules
+        and (grant.role == "supervisor" or role == "approver")
+    )
+
+
 def decide(
     action: ProposedAction, state: GateState, facts: GateFacts, bundle: PolicyBundle
 ) -> GateDecision:
@@ -240,6 +257,19 @@ def decide(
     if state.untrusted_seen:
         role = role or "approver"
         asks.append(RuleHit(rule_id="P-07", code="untrusted_content_review"))
+    asks = [
+        hit
+        for hit in asks
+        if hit.rule_id == "P-03"
+        or not approval_covers(
+            action,
+            state,
+            hit.rule_id,
+            "supervisor"
+            if hit.rule_id == "P-09" or (hit.rule_id == "P-06" and role == "supervisor")
+            else "approver",
+        )
+    ]
     if asks:
         return GateDecision(
             verdict="ask",
@@ -247,7 +277,10 @@ def decide(
             needs="confirmation"
             if confirmation_needed
             else "supervisor"
-            if role == "supervisor"
+            if any(
+                hit.rule_id == "P-09" or (hit.rule_id == "P-06" and role == "supervisor")
+                for hit in asks
+            )
             else "approver",
             checked=tuple(checked),
         )

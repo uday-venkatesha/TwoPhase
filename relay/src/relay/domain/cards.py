@@ -50,7 +50,7 @@ async def unlock_card(
 
     async def mutate(repo: DomainRepository, now: datetime) -> ActionResult:
         card = await repo.get(Card, card_id)
-        card.status = unlock_status(card.status)
+        card.status = "active" if repo.approval_role == "supervisor" else unlock_status(card.status)
         return ActionResult(
             operation="unlock_card",
             sandbox_id=scope.sandbox_id,

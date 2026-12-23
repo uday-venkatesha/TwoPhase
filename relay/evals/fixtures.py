@@ -10,18 +10,28 @@ from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 from evals.schema import Seed
 from relay.db.models import (
     BUSINESS_MODELS,
+    ApprovalRequest,
     AuditLog,
     Card,
     Charge,
+    ConfirmationRequest,
     Fee,
     OperationReceipt,
+    ResumeJob,
     Sandbox,
     SandboxRow,
 )
 from relay.llm.types import JsonObject
 
 OBJECT = TypeAdapter(JsonObject)
-TABLES: tuple[type[SandboxRow], ...] = (*BUSINESS_MODELS, OperationReceipt, AuditLog)
+TABLES: tuple[type[SandboxRow], ...] = (
+    *BUSINESS_MODELS,
+    OperationReceipt,
+    AuditLog,
+    ConfirmationRequest,
+    ApprovalRequest,
+    ResumeJob,
+)
 
 
 @dataclass

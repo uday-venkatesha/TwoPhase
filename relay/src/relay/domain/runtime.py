@@ -15,7 +15,7 @@ from relay.domain.errors import DomainError
 from relay.domain.rules import text_value
 from relay.domain.types import ActionResult, CustomerScope
 from relay.policy.schema import PolicyBundle, PolicyDocument, RiskTable
-from relay.policy.store import OBJECT, GateRejected, authorized_action, decision_id, recheck
+from relay.policy.store import OBJECT, GateRejected, authorized_action, recheck
 
 type Mutation = Callable[[DomainRepository, datetime], Awaitable[ActionResult]]
 
@@ -78,10 +78,15 @@ class DomainRuntime:
                         raise DomainError("gate_unavailable", "Policy enforcement is unavailable")
                     # A receipt replay makes no new write; its original authorization stays binding.
                     if existing is None:
-                        thread, action = authorization
-                        checked = await recheck(repo, sandbox, thread, action, self.bundle)
+                        thread, action, audit_id = authorization
+                        checked, gate_state = await recheck(
+                            repo, sandbox, thread, action, self.bundle
+                        )
+                        repo.approval_role = (
+                            gate_state.approval.role if gate_state.approval else None
+                        )
                         gate_proof = {
-                            "gate_audit_id": decision_id(key),
+                            "gate_audit_id": audit_id,
                             "gate_recheck_audit_id": checked.id,
                         }
                 token = uuid4().hex

@@ -1,5 +1,9 @@
 # Phase 06: Policy gate
 
+Changed in Phase 7: `gate_hitl` adds recorded controls and durable pauses. The
+`gate` comparison below still turns missing permission into tickets. See
+[Human approval](phase-07-human-approval.md).
+
 ## The short version
 
 The assistant now checks the rules before carrying out a proposed action. When an
@@ -202,14 +206,14 @@ appear in the [glossary](glossary.md).
 ## How this connects
 
 Phase 5 supplied independent measurements; Phase 6 supplies enforcement they can
-challenge. Phase 7 will add recorded confirmation and human approvals so eligible
-actions can proceed. It has not started. Zero measured executed violations does
+challenge. Phase 7 adds recorded confirmation and human approvals in the separate
+`gate_hitl` configuration so eligible actions can proceed. Zero measured executed violations does
 not prove safe language, correct promises or protection against every attack.
 
 ## Check yourself
 
 1. Does “yes” in chat authorize the refund?
-<details><summary>Answer</summary>No. Permission must identify the exact proposal through a structured event; that runtime adapter arrives in Phase 7.</details>
+<details><summary>Answer</summary>No. Permission must identify the exact proposal through a structured event; Phase 7 now provides that runtime adapter in `gate_hitl`.</details>
 
 2. Why check again inside the write transaction?
 <details><summary>Answer</summary>Facts can change after the original review. The customer lock keeps the fresh check and mutation consistent.</details>

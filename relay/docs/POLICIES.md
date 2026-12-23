@@ -88,10 +88,13 @@ internal notes.
 Phase 2 supplies internal services for the business tools below. It enforces
 ownership, duplicate eligibility, refund ceilings, fee limits and dispute windows;
 it also persists handoffs. Refunds and disputes cannot both affect one charge.
-Fraud unlocks currently fail with `supervisor_required` until recorded approvals
-exist. Phase 6 checks run lookups, exact confirmation requirements, approval tiers and
-sticky untrusted-content exposure. Missing confirmation or approval means a handoff;
-the actual confirmation/approval adapter remains Phase 7. See [ADR-0007](decisions/0007-transactional-domain-services.md).
+Fraud unlocks require a recorded exact supervisor approval in `gate_hitl`; legacy
+internal calls without that authority still fail with `supervisor_required`. Phase 6
+checks run lookups, confirmation requirements, approval tiers and sticky untrusted
+exposure. `gate` converts missing permission into a handoff. Phase 7 `gate_hitl`
+pauses for explicit customer/reviewer controls, then rechecks current facts. Approval
+waives only reviewed soft requirements; ownership, eligibility, amount limits and
+customer confirmation remain mandatory. See [ADR-0007](decisions/0007-transactional-domain-services.md).
 
 Phase 3 exposes all fifteen tools through private, bearer-authenticated MCP servers.
 The internal contracts require `customer_id`, `sandbox_id` and `actor_id` for business
@@ -141,9 +144,10 @@ is not proof against disclosure. See [ADR-0013](decisions/0013-durable-policy-ga
 
 ### Not tools
 
-- **Customer confirmation** is a UI button that writes a `confirmations` row. The
-  agent asks for it by returning a `needs_confirmation` proposal, which the
-  `confirm` node turns into an interrupt.
+- **Customer confirmation** records the exact displayed action and resolved amount
+  in `confirmations`. Phase 7 uses trusted local `relay confirm` controls; the UI
+  button arrives later. The gate prepares the request before the `confirm` node
+  interrupts. Chat text cannot authorize it. See [ADR-0014](decisions/0014-durable-human-decisions.md).
 - **Attachments** are never passed to the agent model as text. The reader handles
   them.
 

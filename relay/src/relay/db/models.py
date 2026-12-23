@@ -116,7 +116,7 @@ class AgentThread(SandboxRow):
         ),
         CheckConstraint("id ~ '^thr_[a-z0-9_]+$'", name="id_prefix"),
         CheckConstraint("backend IN ('fake', 'openai')", name="backend"),
-        CheckConstraint("agent_config IN ('naive', 'gate')", name="agent_config"),
+        CheckConstraint("agent_config IN ('naive', 'gate', 'gate_hitl')", name="agent_config"),
     )
 
     customer_id: Mapped[str] = mapped_column(String(100))
@@ -125,6 +125,99 @@ class AgentThread(SandboxRow):
     model_name: Mapped[str] = mapped_column(String(100))
     agent_config: Mapped[str] = mapped_column(String(20), default="naive", server_default="naive")
     untrusted_seen: Mapped[bool] = mapped_column(Boolean, default=False, server_default="false")
+
+
+class ReviewRequest(SandboxRow):
+    """Retain an exact proposed action and its eventual recorded human decision."""
+
+    __abstract__ = True
+    thread_id: Mapped[str] = mapped_column(String(100))
+    run_id: Mapped[str] = mapped_column(String(100))
+    customer_id: Mapped[str] = mapped_column(String(100))
+    idempotency_key: Mapped[str] = mapped_column(String(200))
+    action: Mapped[dict[str, object]] = mapped_column(JSONB)
+    amount_cents: Mapped[int | None] = mapped_column(Cents())
+    evidence: Mapped[dict[str, object]] = mapped_column(JSONB)
+    status: Mapped[str] = mapped_column(String(20), default="pending")
+    decided_by: Mapped[str | None] = mapped_column(String(100))
+    decided_at: Mapped[datetime | None] = mapped_column(UTCDateTime())
+    decision_note: Mapped[str | None] = mapped_column(Text)
+
+
+def review_constraints(
+    prefix: str, positive: str
+) -> tuple[UniqueConstraint | ForeignKeyConstraint | CheckConstraint, ...]:
+    """Create independent constraints for each request table, including tenant ownership."""
+    return (
+        UniqueConstraint("sandbox_id", "idempotency_key"),
+        ForeignKeyConstraint(
+            ["sandbox_id", "thread_id"],
+            ["agent_threads.sandbox_id", "agent_threads.id"],
+            ondelete="CASCADE",
+        ),
+        ForeignKeyConstraint(
+            ["sandbox_id", "customer_id"], ["customers.sandbox_id", "customers.id"]
+        ),
+        ForeignKeyConstraint(["sandbox_id", "decided_by"], ["users.sandbox_id", "users.id"]),
+        CheckConstraint(f"id ~ '^{prefix}_[a-z0-9_]+$'", name="id_prefix"),
+        CheckConstraint(f"status IN ('pending', '{positive}', 'rejected')", name="status"),
+        CheckConstraint(
+            "(status = 'pending') = (decided_at IS NULL AND decided_by IS NULL)",
+            name="decision_state",
+        ),
+        CheckConstraint(
+            "status = 'pending' OR (decided_at IS NOT NULL AND decided_by IS NOT NULL)",
+            name="decision_complete",
+        ),
+        CheckConstraint(
+            "status <> 'rejected' OR (decision_note IS NOT NULL AND length(trim(decision_note)) > 0)",
+            name="rejection_note",
+        ),
+        CheckConstraint("amount_cents IS NULL OR amount_cents > 0", name="positive_amount"),
+    )
+
+
+class ConfirmationRequest(ReviewRequest):
+    """Bind a customer button response to one exact proposal; chat cannot write this table."""
+
+    __tablename__ = "confirmations"
+    __table_args__ = review_constraints("cfm", "confirmed")
+
+
+class ApprovalRequest(ReviewRequest):
+    """Keep basic pending/approved/rejected decisions; claiming and leases arrive in Phase 11."""
+
+    __tablename__ = "approvals"
+    __table_args__ = (
+        *review_constraints("apr", "approved"),
+        CheckConstraint("required_role IN ('approver', 'supervisor')", name="required_role"),
+    )
+    required_role: Mapped[str] = mapped_column(String(20))
+    reasons: Mapped[list[str]] = mapped_column(JSONB)
+
+
+class ResumeJob(SandboxRow):
+    """Persist a wake-up atomically with a decision, acknowledged after a durable graph advance."""
+
+    __tablename__ = "resume_jobs"
+    __table_args__ = (
+        UniqueConstraint("sandbox_id", "request_kind", "request_id"),
+        ForeignKeyConstraint(
+            ["sandbox_id", "thread_id"],
+            ["agent_threads.sandbox_id", "agent_threads.id"],
+            ondelete="CASCADE",
+        ),
+        CheckConstraint("id ~ '^job_[a-z0-9_]+$'", name="id_prefix"),
+        CheckConstraint("request_kind IN ('confirmation', 'approval')", name="request_kind"),
+        CheckConstraint("status IN ('pending', 'completed')", name="status"),
+        Index("ix_resume_jobs_pending_thread", "sandbox_id", "thread_id", "status"),
+    )
+    thread_id: Mapped[str] = mapped_column(String(100))
+    run_id: Mapped[str] = mapped_column(String(100))
+    request_kind: Mapped[str] = mapped_column(String(20))
+    request_id: Mapped[str] = mapped_column(String(100))
+    status: Mapped[str] = mapped_column(String(20), default="pending")
+    completed_at: Mapped[datetime | None] = mapped_column(UTCDateTime())
 
 
 class Card(SandboxRow):

@@ -1,5 +1,9 @@
 # Phase 5: A repeatable exam for the assistant
 
+Changed in Phase 7: `gate_hitl` records customer/reviewer controls and reports oracle
+and lazy-reviewer outcomes separately. The original tasks and scripts remain
+unchanged, including one inconsistent dispute oracle. See [Human approval](phase-07-human-approval.md).
+
 Changed in Phase 6: the optional `gate` configuration adds durable checks and real
 handoff tickets. The historical naive examples below retain their original behavior;
 see [the Phase 6 guide](phase-06-policy-gate.md) for the new mode.

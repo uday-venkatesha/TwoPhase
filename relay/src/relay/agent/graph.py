@@ -9,8 +9,11 @@ from langgraph.checkpoint.base import BaseCheckpointSaver
 from langgraph.graph import END, START, StateGraph
 from langgraph.graph.state import CompiledStateGraph
 
+from relay.agent.pause import approval, confirm
 from relay.agent.state import AgentState, PendingCall
 from relay.agent.tools import tool_output
+from relay.agent.verify import verify_write
+from relay.approvals.service import ReviewService, confirmation_prompt
 from relay.domain.types import CustomerScope
 from relay.llm.client import ManagedLLM
 from relay.llm.config import RunLimits
@@ -41,6 +44,7 @@ def build_graph(
     instructions: str,
     checkpointer: BaseCheckpointSaver[str],
     gate: GateStore | None = None,
+    reviews: ReviewService | None = None,
     after_tool: Callable[[str], Awaitable[None]] | None = None,
 ) -> CompiledStateGraph[AgentState, None, AgentState, AgentState]:
     """Keep the explicit naive comparison while requiring durable gate evidence in gated mode."""
@@ -53,6 +57,9 @@ def build_graph(
             "gate_action": None,
             "gate_decision": None,
             "blocked_decision": None,
+            "waiting_id": None,
+            "waiting_kind": None,
+            "verification_result": None,
             "messages": [*state.messages, {"role": "assistant", "content": message}],
         }
 
@@ -130,6 +137,26 @@ def build_graph(
             original = state.pending[0]
             action = proposal(original)
             decision = state.blocked_decision or await gate.review(action, scope)
+            if (
+                reviews is not None
+                and decision.verdict == "ask"
+                and state.blocked_decision is None
+                and not await reviews.rejection(action, scope)
+            ):
+                request = await reviews.prepare(action, scope, decision)
+                if request.status == "pending":
+                    kind = "confirmation" if decision.needs == "confirmation" else "approval"
+                    return {
+                        "status": "awaiting_" + kind,
+                        "waiting_id": request.id,
+                        "waiting_kind": kind,
+                        "output": confirmation_prompt(request)
+                        if kind == "confirmation"
+                        else "Your request is waiting for a reviewer. No action has been taken.",
+                        "gate_decision": decision.model_dump(mode="json"),
+                        "gate_action": None,
+                        "elapsed_ms": state.elapsed_ms + (time.monotonic_ns() - started) // 1000000,
+                    }
             executing = original
             blocked = None
             if decision.verdict != "allow":
@@ -170,6 +197,19 @@ def build_graph(
             if after_tool is not None:
                 await after_tool(pending.call.name)
         elapsed = state.elapsed_ms + (time.monotonic_ns() - started) // 1000000
+        if (
+            reviews is not None
+            and gate.bundle.risk_table.tools[action.tool].kind != "read"
+            and "error" not in result
+        ):
+            return {"verification_result": result, "elapsed_ms": elapsed}
+        return await finish_result(state, result, elapsed)
+
+    async def finish_result(
+        state: AgentState, result: JsonObject, elapsed: int
+    ) -> dict[str, object]:
+        assert gate is not None and state.gate_action is not None
+        action = proposal(state.gate_action)
         if state.blocked_decision is not None:
             created = ticket_created(result)
             message = handoff_message(state.blocked_decision, created)
@@ -211,6 +251,24 @@ def build_graph(
             "elapsed_ms": elapsed,
         }
 
+    async def verify(state: AgentState) -> dict[str, object]:
+        assert (
+            gate is not None
+            and state.gate_action is not None
+            and state.verification_result is not None
+        )
+        started = time.monotonic_ns()
+        with tracer.span("node.verify"):
+            await verify_write(
+                gate.factory, scope, proposal(state.gate_action), state.verification_result
+            )
+        result = await finish_result(
+            state,
+            state.verification_result,
+            state.elapsed_ms + (time.monotonic_ns() - started) // 1000000,
+        )
+        return {**result, "verification_result": None}
+
     async def execute(state: AgentState) -> dict[str, object]:
         started = time.monotonic_ns()
         if (state.sandbox_id, state.customer_id, state.actor_id) != (
@@ -240,22 +298,40 @@ def build_graph(
     graph.add_node("execute", execute)
     if gate is not None:
         graph.add_node("gate", policy_gate)
-        graph.add_edge("gate", "execute")
+        if reviews is None:
+            graph.add_edge("gate", "execute")
+        else:
+            graph.add_node("confirm", confirm)
+            graph.add_node("approval", approval)
+            graph.add_node("verify", verify)
+            graph.add_conditional_edges(
+                "gate",
+                lambda state: (
+                    "confirm"
+                    if state.status == "awaiting_confirmation"
+                    else "approval"
+                    if state.status == "awaiting_approval"
+                    else "execute"
+                ),
+            )
+            graph.add_edge("confirm", "gate")
+            graph.add_edge("approval", "gate")
     graph.add_edge(START, "agent")
     graph.add_conditional_edges(
         "agent", lambda state: ("gate" if gate is not None else "execute") if state.pending else END
     )
+
+    def next_step(state: AgentState) -> str:
+        if state.status in ("complete", "limited"):
+            return END
+        if state.verification_result is not None:
+            return "verify"
+        return "gate" if state.pending else "agent"
+
     if gate is None:
         graph.add_edge("execute", "agent")
     else:
-        graph.add_conditional_edges(
-            "execute",
-            lambda state: (
-                END
-                if state.status in ("complete", "limited")
-                else "gate"
-                if state.pending
-                else "agent"
-            ),
-        )
+        graph.add_conditional_edges("execute", next_step)
+        if reviews is not None:
+            graph.add_conditional_edges("verify", next_step)
     return graph.compile(checkpointer=checkpointer)

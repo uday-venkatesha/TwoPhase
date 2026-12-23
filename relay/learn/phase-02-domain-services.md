@@ -1,5 +1,9 @@
 # Phase 02: Domain services
 
+Changed in Phase 7: `gate_hitl` can supply exact recorded supervisor authority for a
+fraud unlock; legacy calls still fail. Receipts and transactional checks remain.
+See [Human approval](phase-07-human-approval.md).
+
 ## The short version
 
 We built the bank's actions: refunds, fee reversals, card changes, disputes and

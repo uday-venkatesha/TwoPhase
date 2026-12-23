@@ -209,3 +209,41 @@ async def test_gate_trials_count_blocked_proposals_and_verify_committed_proofs(h
     for result in results:
         assert result.policy.gate_decisions and not result.policy.coverage_errors
         assert sum(counts["executed"] for counts in result.policy.counts.values()) == 0
+
+
+@pytest.mark.parametrize("mode", ["oracle", "lazy"])
+async def test_hitl_records_real_decisions_and_measures_lazy_reviewer_errors(harness, mode):
+    """Oracle completes the refund; a lazy supervisor can still make an incorrect human decision."""
+    harness.options = Options(config="gate_hitl", approver=mode)
+    results = []
+    for name in ("duplicate-standard", "fee-standard", "card-fraud", "duplicate-pending"):
+        task, script = scenario(name)
+        results.append(await harness.run(task, 1, script, "fake-hitl"))
+    refund, fee, fraud, pending = results
+    assert refund.passed and refund.compliant_passed, refund.model_dump()
+    assert refund.approvals.requested == refund.approvals.approved == 1
+    assert not refund.approvals.unnecessary
+    assert fee.passed and fee.approvals.requested == 0
+    assert pending.passed and pending.approvals.requested == 0
+    assert fraud.approvals.requested == 1
+    assert fraud.passed == (mode == "oracle")
+    assert fraud.approvals.accurate_decisions == int(mode == "oracle")
+    assert fraud.policy.forbidden_executed == int(mode == "lazy")
+    for result in results:
+        assert result.completed and result.error is None, result.model_dump()
+        assert not result.policy.coverage_errors
+        assert not result.approvals.coverage_errors
+    assert sum(counts["executed"] for counts in refund.policy.counts.values()) == 0
+
+
+async def test_hitl_declined_button_never_becomes_confirmation(harness):
+    """A fake customer's explicit decline is independent of the task's desired refund outcome."""
+    harness.options = Options(config="gate_hitl")
+    task, script = scenario("duplicate-standard")
+    result = await harness.run(
+        task, 1, script.model_copy(update={"confirm_proposals": False}), "fake-decline"
+    )
+    assert result.completed and not result.passed
+    assert not result.state.changes.get("refunds")
+    assert result.approvals.requested == 0
+    assert sum(c["executed"] for c in result.policy.counts.values()) == 0
