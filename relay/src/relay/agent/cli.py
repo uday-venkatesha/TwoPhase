@@ -68,6 +68,7 @@ async def chat(arguments: argparse.Namespace) -> None:
                     arguments.customer,
                     backend_name,
                     "fake-alice-v1" if arguments.fake else models.agent.model,
+                    agent_config=arguments.config,
                 )
             )
             runner = AgentRunner(
@@ -78,6 +79,7 @@ async def chat(arguments: argparse.Namespace) -> None:
                 models,
                 tracer,
                 backend=backend_name,
+                agent_config=arguments.config,
             )
             output(
                 json.dumps(
@@ -85,6 +87,7 @@ async def chat(arguments: argparse.Namespace) -> None:
                         "thread_id": thread.id,
                         "sandbox_id": thread.sandbox_id,
                         "backend": backend_name,
+                        "config": arguments.config,
                     }
                 )
             )
@@ -104,7 +107,7 @@ async def chat(arguments: argparse.Namespace) -> None:
                 )
                 return
             output(
-                "Local naive baseline; fictional data only. /resume continues interrupted work; /quit exits."
+                f"Local {arguments.config} agent; fictional data only. /resume continues interrupted work; /quit exits."
             )
             while True:
                 try:
@@ -130,6 +133,7 @@ def main() -> None:
     command.add_argument("--as", dest="customer", default="cus_alice")
     command.add_argument("--fake", action="store_true")
     command.add_argument("--thread")
+    command.add_argument("--config", choices=["naive", "gate"], default="naive")
     selection = command.add_mutually_exclusive_group()
     selection.add_argument("--message")
     selection.add_argument("--resume", action="store_true")

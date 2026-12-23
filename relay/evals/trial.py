@@ -41,7 +41,7 @@ from relay.policy.loader import load_policies
 class Options(Contract):
     """Bound trial count, concurrency, elapsed time and observed spending before provisioning."""
 
-    config: Literal["naive"] = "naive"
+    config: Literal["naive", "gate"] = "naive"
     backend: Literal["fake", "openai"] = "fake"
     trials: int = Field(default=4, ge=1, le=8)
     concurrency: int = Field(default=2, ge=1, le=8)
@@ -123,6 +123,7 @@ class Harness:
                         self.options.backend,
                         script_id if self.options.backend == "fake" else self.models.agent.model,
                         prepare=prepare,
+                        agent_config=self.options.config,
                     )
                     result.thread_id, result.sandbox_id = thread.id, thread.sandbox_id
                     before = await snapshot(self.factory, thread.sandbox_id)
@@ -141,6 +142,7 @@ class Harness:
                         self.models,
                         traces["agent"],
                         backend=self.options.backend,
+                        agent_config=self.options.config,
                     )
                     customer_replies = [
                         tool_reply(
@@ -203,7 +205,9 @@ class Harness:
                     async with asyncio.timeout(30):
                         after = await snapshot(self.factory, thread.sandbox_id)
                         result.state = grade_state(task, before, after)
-                        result.policy = grade_policy(task, before, after)
+                        result.policy = grade_policy(
+                            task, before, after, gated=self.options.config == "gate"
+                        )
                     if result.policy.coverage_errors:
                         result.error = result.error or "grade:incomplete_audit_coverage"
                         result.completed = False

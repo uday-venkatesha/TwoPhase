@@ -1,10 +1,12 @@
 """Persist pending proposals and accounting separately from caller-owned identity."""
 
+import json
 from typing import Literal
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 from relay.llm.types import JsonObject, ToolCall
+from relay.policy.types import GateDecision
 
 
 class PendingCall(BaseModel):
@@ -13,6 +15,7 @@ class PendingCall(BaseModel):
     model_config = ConfigDict(extra="forbid")
     call: ToolCall
     retry_key: str
+    proposed_at: str | None = None
 
 
 class AgentState(BaseModel):
@@ -27,6 +30,9 @@ class AgentState(BaseModel):
     started_at: str
     messages: list[JsonObject] = Field(default_factory=list)
     pending: list[PendingCall] = Field(default_factory=list)
+    gate_action: PendingCall | None = None
+    gate_decision: GateDecision | None = None
+    blocked_decision: GateDecision | None = None
     model_index: int = 0
     model_calls_used: int = 0
     tool_calls_used: int = 0
@@ -36,3 +42,11 @@ class AgentState(BaseModel):
     elapsed_ms: int = 0
     status: Literal["running", "complete", "limited"] = "running"
     output: str = ""
+
+    @field_validator("gate_decision", "blocked_decision", mode="before")
+    @classmethod
+    def decode_decision(cls, value: object) -> object:
+        """Decode JSON arrays into strict immutable tuples without enabling object deserialization."""
+        if isinstance(value, dict):
+            return GateDecision.model_validate_json(json.dumps(value))
+        return value

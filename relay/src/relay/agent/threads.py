@@ -1,6 +1,7 @@
 """Own development persona selection, thread authorization and private sandbox creation."""
 
 from collections.abc import Awaitable, Callable
+from typing import Literal
 from uuid import uuid4
 
 from sqlalchemy import select
@@ -26,6 +27,7 @@ class ThreadStore:
         backend: str,
         model_name: str,
         *,
+        agent_config: Literal["naive", "gate"] = "naive",
         prepare: Callable[[AsyncSession, str], Awaitable[None]] | None = None,
     ) -> AgentThread:
         """Clone fictional data and bind the selected customer persona atomically."""
@@ -51,6 +53,7 @@ class ThreadStore:
                 actor_id=user.id,
                 backend=backend,
                 model_name=model_name,
+                agent_config=agent_config,
             )
             session.add(thread)
             session.add(
@@ -59,7 +62,11 @@ class ThreadStore:
                     id=f"aud_{uuid4().hex}",
                     actor=user.id,
                     operation="thread.create",
-                    details={"thread_id": thread_id, "backend": backend},
+                    details={
+                        "thread_id": thread_id,
+                        "backend": backend,
+                        "agent_config": agent_config,
+                    },
                 )
             )
         return thread

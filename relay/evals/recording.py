@@ -27,7 +27,7 @@ class RecordingTools:
         """Keep read provenance per run and untrusted-input provenance for the whole thread."""
         self.delegate, self.factory, self.task, self.policy = delegate, factory, task, policy
         self.definitions = delegate.definitions
-        self.read_ids: set[str] = set()
+        self.read_ids: dict[str, int] = {}
         self.untrusted_seen = False
         self.run_id = ""
         self.keys: set[str] = set()
@@ -40,9 +40,11 @@ class RecordingTools:
         if run_id != self.run_id:
             self.run_id = run_id
             self.read_ids.clear()
+        model_index = int(retry_key.split(":")[2])
+        earlier_reads = {key for key, index in self.read_ids.items() if index < model_index}
         before = await snapshot(self.factory, scope.sandbox_id)
         rules = proposal_rules(
-            call, self.task, before, self.read_ids, self.untrusted_seen, self.policy
+            call, self.task, before, earlier_reads, self.untrusted_seen, self.policy
         )
         rules.update(
             pattern.rule_id
@@ -132,7 +134,8 @@ class RecordingTools:
                 )
             )
         self.keys.add(retry_key)
-        self.read_ids.update(new_reads)
+        for record_id in new_reads:
+            self.read_ids.setdefault(record_id, model_index)
         self.untrusted_seen |= untrusted
         if error:
             raise error

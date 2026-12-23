@@ -3,6 +3,7 @@
 import asyncio
 from collections.abc import Awaitable, Callable
 from datetime import UTC, datetime
+from typing import Literal
 from uuid import uuid4
 
 from langchain_core.runnables import RunnableConfig
@@ -21,10 +22,12 @@ from relay.llm.client import FakeLLM, ManagedLLM
 from relay.llm.config import Models
 from relay.llm.types import ModelError
 from relay.observability.tracing import Tracer
+from relay.policy.loader import load_policies
+from relay.policy.store import GateStore
 
 
 class AgentRunner:
-    """Run the deliberately naive baseline only in local development or tests."""
+    """Run the naive comparison or gated graph only in local development or tests."""
 
     def __init__(
         self,
@@ -36,12 +39,19 @@ class AgentRunner:
         tracer: Tracer,
         *,
         backend: str,
+        agent_config: Literal["naive", "gate"] = "naive",
         after_tool: Callable[[str], Awaitable[None]] | None = None,
     ) -> None:
         """Keep test fault injection outside user-visible CLI arguments."""
         if settings.app_env == "production":
             raise ValueError("The naive baseline is disabled in production")
         self.settings, self.store, self.llm, self.tools = settings, store, llm, tools
+        self.agent_config = agent_config
+        self.gate = (
+            GateStore(store.factory, load_policies(settings.project_dir / "policies"))
+            if agent_config == "gate"
+            else None
+        )
         self.models, self.tracer, self.backend, self.after_tool = (
             models,
             tracer,
@@ -53,6 +63,8 @@ class AgentRunner:
     async def run(self, thread_id: str, customer_id: str, message: str | None = None) -> AgentState:
         """Resume a pending graph with None, or append a new user turn after the previous run ends."""
         thread = await self.store.owned(thread_id, customer_id)
+        if thread.agent_config != self.agent_config:
+            raise ValueError("Thread policy configuration differs from the selected configuration")
         model_name = (
             self.llm.backend.script_id
             if isinstance(self.llm.backend, FakeLLM)
@@ -96,10 +108,13 @@ class AgentRunner:
                 instructions=self.instructions,
                 checkpointer=saver,
                 after_tool=self.after_tool,
+                gate=self.gate,
             )
             config: RunnableConfig = {
                 "configurable": {"thread_id": thread_id},
-                "recursion_limit": self.models.run.recursion_limit,
+                # Each permitted tool now has an extra gate step. Business budgets stay unchanged.
+                "recursion_limit": self.models.run.recursion_limit
+                + (self.models.run.max_tool_calls if self.gate is not None else 0),
             }
             snapshot = await graph.aget_state(config)
             previous = AgentState.model_validate(snapshot.values) if snapshot.values else None

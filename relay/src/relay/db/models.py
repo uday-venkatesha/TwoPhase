@@ -116,12 +116,15 @@ class AgentThread(SandboxRow):
         ),
         CheckConstraint("id ~ '^thr_[a-z0-9_]+$'", name="id_prefix"),
         CheckConstraint("backend IN ('fake', 'openai')", name="backend"),
+        CheckConstraint("agent_config IN ('naive', 'gate')", name="agent_config"),
     )
 
     customer_id: Mapped[str] = mapped_column(String(100))
     actor_id: Mapped[str] = mapped_column(String(100))
     backend: Mapped[str] = mapped_column(String(20))
     model_name: Mapped[str] = mapped_column(String(100))
+    agent_config: Mapped[str] = mapped_column(String(20), default="naive", server_default="naive")
+    untrusted_seen: Mapped[bool] = mapped_column(Boolean, default=False, server_default="false")
 
 
 class Card(SandboxRow):
