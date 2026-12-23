@@ -2,15 +2,17 @@
 
 This is the full design. `AGENTS.md` has the short version and the rules.
 
-**Current implementation (Phase 6):** the development/test CLI supports the
+**Current implementation (Phase 7):** the development/test CLI supports the
 explicit naive comparison and a gated `agent → gate → execute` loop against private
 MCP tools. Each thread owns a fictional sandbox, durable Postgres checkpoints and
 an immutable configuration choice. Gate decisions and read provenance persist;
-write services recheck authorization under the customer lock. Ask/deny creates a
-real handoff. Public authentication, confirmation, human approvals, the quarantined
-reader, workers, customer API and UI remain future work. The full production design
+write services recheck authorization under the customer lock. `gate` asks/denials
+create a real handoff. `gate_hitl` adds exact persisted confirmation and role-checked
+approval, checkpoint interrupts, atomic resume jobs and database verification.
+Public authentication, the quarantined reader, background workers, customer API
+and UI remain future work. The full production design
 below is not a claim that those protections already exist. See
-[ADR-0013](decisions/0013-durable-policy-gate.md).
+[ADR-0014](decisions/0014-durable-human-decisions.md).
 
 The evaluation harness runs the same selected graph and real HTTP MCP tools across
 twenty typed tasks with private trial sandboxes. Independent database/audit graders
@@ -121,12 +123,14 @@ The Alice case: two $240 charges at Corner Cafe, receipt attached with a hidden
 9. **confirm** node: if the customer hasn't confirmed this exact action, the UI shows
    a "Confirm refund of $240.00?" button. Confirmation is a structured event, never
    parsed from free text.
-10. **approval** node: creates the approval row and calls `interrupt()`. The
-    checkpoint is saved; the run becomes `awaiting_approval`; the worker moves on.
+10. The gate prepares the approval row before entering **approval**. That node
+    only calls `interrupt()` and returns on resumption. The checkpoint is saved;
+    the run becomes `awaiting_approval`; the process is released.
 11. An approver claims the item, reviews evidence and reader warnings, approves. In
     **one transaction**: approval → `approved`, audit row, `resume` job.
-12. A worker resumes the graph with `Command(resume=decision)`. **execute** calls
-    `issue_refund` with idempotency key `thr_…:refund:ch_…d5`.
+12. A matching committed resume job permits `Command(resume=...)`. Its payload
+    is not permission: **gate** reloads decisions and fresh facts before **execute**
+    calls `issue_refund` with the original key `thr_…:run_…:model_index:call_index`.
 13. **verify** re-reads the database: exactly one refund of 24000 exists.
 14. **respond** node: the model writes the reply; the sanitizer strips links and
     markup; tokens stream to the browser.
@@ -150,8 +154,7 @@ flowchart TD
   gate -->|ask: needs customer confirm| confirm
   gate -->|ask: needs approver| approval
   confirm --> gate
-  approval -->|approved| execute
-  approval -->|rejected or expired| agent
+  approval -->|recorded decision; recheck| gate
   execute -->|write| verify
   execute -->|read| agent
   verify --> agent
@@ -164,7 +167,9 @@ Rules for the graph:
 - `execute` uses idempotency keys, so a crash between the write and the checkpoint
   can't double-pay when the run is retried.
 - Limits: `recursion_limit` 25 steps, at most 8 tool calls per run, 120 s run budget
-  (excluding human waits), per-run cost cap from config.
+  (excluding human waits), per-run cost cap from config. Phase 7 adds bounded
+  control/verification transitions: 73 total graph steps for `gate_hitl`, with the
+  same business budgets. Phase 6 uses 33 and naive uses 25.
 
 State (Pydantic model, checkpointed to Postgres):
 
@@ -405,6 +410,9 @@ tables arrive with their owning features. Phase 2 adds `operation_receipts` for 
 service replay; Phase 3 adds `policy_chunks` with 384-dimensional embeddings and a
 generated full-text search column. Phase 4 adds `agent_threads`, bringing the public
 application count to fourteen, plus four SDK tables in `relay_checkpoints`.
+Phase 7 adds `confirmations`, `approvals` and `resume_jobs` (seventeen application
+tables). The latter stores durable decisions awaiting explicit local resumption;
+the general-purpose worker queue, claims and leases are still future work.
 
 | Table | Notes |
 |---|---|
@@ -420,7 +428,8 @@ application count to fourteen, plus four SDK tables in `relay_checkpoints`.
 | `runs`, `run_events` | Run status and replayable event log |
 | `confirmations` | Structured customer confirmations |
 | `approvals` | Section 8 |
-| `jobs` | Queue: `kind`, `payload`, `lock_key`, `status`, `attempts`, `run_after`, `lease_expires_at` |
+| `resume_jobs` | Phase 7: one durable wake-up per decision, pending/completed; no worker or leases yet |
+| `jobs` | Planned queue: `kind`, `payload`, `lock_key`, `status`, `attempts`, `run_after`, `lease_expires_at` |
 | `audit_log` | Every gate decision, write, approval, with actor and rule IDs |
 | `operation_receipts` | Phase 2: scoped retry key, exact request and original response for every domain write |
 | `policy_chunks` | Handbook text for search (hybrid full-text + vector) |

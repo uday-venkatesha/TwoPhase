@@ -19,6 +19,7 @@ older guide and add a "Changed in phase NN" note.
 | 4 | [Naive agent](phase-04-naive-agent.md) | Model requests, tool proposals, graphs, checkpoints, restart recovery, token costs and traces |
 | 5 | [Eval harness](phase-05-eval-harness.md) | Repeated trials, pass^k, independent grading, isolated sandboxes and honest baseline reports |
 | 6 | [Policy gate](phase-06-policy-gate.md) | Pure decisions, durable authorization, transaction-time rechecks and measured safety/utility tradeoffs |
+| 7 | [Human approval](phase-07-human-approval.md) | Saved pauses, exact consent, reviewer roles, atomic decisions, recovery and reviewer limits |
 
 Running list of terms: [`glossary.md`](glossary.md)
 

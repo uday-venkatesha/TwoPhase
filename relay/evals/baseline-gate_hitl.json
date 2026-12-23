@@ -9,7 +9,7 @@
     "fee-large",
     "card-unlock",
     "card-fraud",
-    "dispute-standard",
+    "dispute-boundary",
     "general-human"
   ],
   "minimum_pass1": "1",
