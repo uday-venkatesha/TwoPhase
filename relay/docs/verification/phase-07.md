@@ -8,6 +8,10 @@ LangGraph 1.3.5, checkpoint-postgres 3.3.0, OpenAI 3.74.1, Langfuse 5.3.0 and MC
 The subsequent smoke selection includes the positive boundary-dispute task; it does
 not modify any task expectations or the full evaluation corpus.
 
+[Draft PR #8](https://github.com/uday-venkatesha/TwoPhase/pull/8) and its
+[checks](https://github.com/uday-venkatesha/TwoPhase/pull/8/checks) expose the full
+application suite, three evaluation smokes and separate live Langfuse verification.
+
 ## Commands and actual output
 
 From `relay/`, with normal Postgres, seed and handbook setup:

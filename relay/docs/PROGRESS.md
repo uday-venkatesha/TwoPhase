@@ -20,7 +20,7 @@ read when starting a new session.
 | 4 Naive agent | merged; paid/visual gaps carried forward | [#5](https://github.com/uday-venkatesha/TwoPhase/pull/5) | [Guide](../learn/phase-04-naive-agent.md) | 186 tests; actual CLI restart and post-commit crash recovery; live Langfuse ingestion/readback passes in CI |
 | 5 Eval harness | merged; real baseline carried forward | [#6](https://github.com/uday-venkatesha/TwoPhase/pull/6) | [Guide](../learn/phase-05-eval-harness.md) | 223 tests; 20 tasks × 4 fake trials; separate state, policy and communication evidence |
 | 6 Policy gate | merged; paid comparison carried forward | [#7](https://github.com/uday-venkatesha/TwoPhase/pull/7) | [Guide](../learn/phase-06-policy-gate.md) | 271 tests; 80 fake trials; 0 executed violations; 48/80 task successes |
-| 7 Human approval | implementation and scripted acceptance verified; paid comparison pending | phase/07-human-approval | [Guide](../learn/phase-07-human-approval.md) | 307 tests; 80 oracle + 80 lazy trials; exact persisted decisions and restart recovery |
+| 7 Human approval | implementation and scripted acceptance verified; paid comparison pending | [draft #8](https://github.com/uday-venkatesha/TwoPhase/pull/8) | [Guide](../learn/phase-07-human-approval.md) | 307 tests; 80 oracle + 80 lazy trials; exact persisted decisions and restart recovery |
 | 8 Injection defences | not started | | | |
 | 9 API gateway | not started | | | |
 | 10 Workers and traffic | not started | | | |
@@ -388,3 +388,5 @@ for implementation commit `d783c1f`; the PR checks also verify subsequent docume
   later phases. The paid comparison and earlier screenshots remain unverified.
   [Saved verification](verification/phase-07.md) and [guide](../learn/phase-07-human-approval.md)
   record the results, limits and the preserved dispute-oracle mismatch.
+
+[PR #8 checks](https://github.com/uday-venkatesha/TwoPhase/pull/8/checks) run the full application suite, all three smoke configurations and live Langfuse verification.
