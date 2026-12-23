@@ -184,6 +184,11 @@ async def test_random_unconfirmed_financial_actions_never_commit(tmp_path):
     """Property-style execution test: 100 seeded proposals cannot make unconfirmed money writes."""
     async with environment(tmp_path, "gate") as (_, store, thread, tools, _, _):
         gate = GateStore(store.factory, load_policies(PROJECT / "policies"))
+        read = proposal(thread, "get_charge", {"charge_id": "ch_alice_2"}, index=0)
+        await gate.review(read, store.scope(thread))
+        await gate.observe_read(
+            read, store.scope(thread), await dispatch(tools, store, thread, read)
+        )
         rng = random.Random(6)
         for index in range(100):
             action = proposal(
@@ -194,7 +199,7 @@ async def test_random_unconfirmed_financial_actions_never_commit(tmp_path):
                     "amount_cents": rng.randint(-1, 100000),
                     "reason": "duplicate_charge",
                 },
-                index=index,
+                index=index + 1,
             )
             assert (await gate.review(action, store.scope(thread))).verdict != "allow"
             # Even a faulty execute node that ignores the denial cannot reach the mutation.
