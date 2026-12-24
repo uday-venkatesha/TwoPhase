@@ -632,7 +632,9 @@ async def test_rate_dependency_failure_is_503_and_cors_visible(tmp_path, monkeyp
 @pytest.mark.parametrize("setting", ["api_message_burst", "api_sandbox_burst"])
 async def test_narrow_route_limits(tmp_path, setting):
     """Model intake and anonymous provisioning have separate, stricter budgets."""
-    async with gateway(tmp_path, **{setting: 1}) as (client, state, factory, settings):
+    # Keep the bucket empty across slower CI HTTP round trips, without changing the assertion.
+    limits = {setting: 1, setting.replace("burst", "per_minute"): 1}
+    async with gateway(tmp_path, **limits) as (client, state, factory, settings):
         data = await demo(client)
         if setting == "api_sandbox_burst":
             response = await client.post("/api/sandboxes", json={})

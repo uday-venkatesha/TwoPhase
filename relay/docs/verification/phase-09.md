@@ -126,6 +126,12 @@ Each directory retains its report, summary and per-run evidence.
   see the prior `failed` state before the local task started. The service now commits
   pending status, a requeue event and audit before returning 202. The regression
   also asserts that accepted recovery no longer returns the old failure.
+- Linux CI then exposed a test-only rate assumption: a 1,000/minute fixture budget
+  could refill in 60 ms between HTTP requests, producing `409` instead of the
+  expected `429`. The narrow-limit test now sets both burst and refill to one,
+  preserving its rejection assertion across slower runners. Production budgets
+  did not change. The local full-suite result above preceded this fixture-only
+  correction; the PR's final-commit CI runs the complete corrected suite.
 
 ## Scope and carried-forward gaps
 
