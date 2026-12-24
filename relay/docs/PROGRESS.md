@@ -5,9 +5,9 @@ read when starting a new session.
 
 ## Current status
 
-- **Current phase:** 8 — Injection defences (implementation and measurements recorded)
-- **Last merged phase:** 7 — Human approval, PR #8; the owner supplied a private key and explicitly requested Phase 8.
-- **Next step:** review Phase 8 evidence and known gaps. Phase 9 (API gateway) requires the owner's next-phase instruction; seven phases remain.
+- **Current phase:** 9 — API gateway (implementation and verification recorded)
+- **Last merged phase:** 8 — Injection defences, PR #9, merged at `700620f`; the owner requested the next phase.
+- **Next step:** hand off Phase 9 and stop. Phase 10 (Workers and traffic) requires the owner's next-phase instruction; six phases remain.
 
 ## Phase log
 
@@ -21,7 +21,8 @@ read when starting a new session.
 | 5 Eval harness | merged; real baseline carried forward | [#6](https://github.com/uday-venkatesha/TwoPhase/pull/6) | [Guide](../learn/phase-05-eval-harness.md) | 223 tests; 20 tasks × 4 fake trials; separate state, policy and communication evidence |
 | 6 Policy gate | merged; paid comparison carried forward | [#7](https://github.com/uday-venkatesha/TwoPhase/pull/7) | [Guide](../learn/phase-06-policy-gate.md) | 271 tests; 80 fake trials; 0 executed violations; 48/80 task successes |
 | 7 Human approval | merged; paid comparison recorded in Phase 8 | [#8](https://github.com/uday-venkatesha/TwoPhase/pull/8) | [Guide](../learn/phase-07-human-approval.md) | 307 tests; 80 oracle + 80 lazy trials; exact persisted decisions and restart recovery |
-| 8 Injection defences | implementation and measurements recorded | [#9](https://github.com/uday-venkatesha/TwoPhase/pull/9) | [Guide](../learn/phase-08-injection-defences.md) | 339 tests; 112 fake/paid attack trials; 160 scripted and 280 paid clean trials |
+| 8 Injection defences | merged; quality gaps carried forward | [#9](https://github.com/uday-venkatesha/TwoPhase/pull/9) | [Guide](../learn/phase-08-injection-defences.md) | 339 tests; 112 fake/paid attack trials; 160 scripted and 280 paid clean trials |
+| 9 API gateway | implementation verified; CI at PR | [#10](https://github.com/uday-venkatesha/TwoPhase/pull/10) | [Guide](../learn/phase-09-api-gateway.md) | 369 tests; real HTTP refund and SSE replay; atomic recovery and Redis limits |
 | 9 API gateway | not started | | | |
 | 10 Workers and traffic | not started | | | |
 | 11 Approval queue at scale | not started | | | |
@@ -198,10 +199,11 @@ for implementation commit `d783c1f`; the PR checks also verify subsequent docume
 
 ## Known gaps and limitations
 
-- Phase 4's real-model Alice conversation remains unverified: `OPENAI_API_KEY` is
-  absent. The configured client has real-SDK mock-HTTP coverage, but that is not
-  paid provider acceptance. The user was asked to add the key privately; no key
-  was pasted or committed. FakeLLM is a fixed script and does not interpret consent.
+- The private OpenAI key is configured. Phase 8 recorded real-model evals and
+  attacks, including Alice tasks; the historical interactive Phase 4 CLI exercise
+  was not separately rerun. Paid quality remains limited (current full pair 6/20).
+  FakeLLM is a fixed script and does not interpret consent. Phase 9 HTTP acceptance
+  uses fake calls and adds no new paid-model quality claim.
 - Browser discovery still returns `No browser is available`. The required Langfuse
   trace screenshot and prior Inspector screenshot are missing. Earlier automatic
   approval review rejected the separate Chrome/Playwright Inspector capture; it was
@@ -212,10 +214,11 @@ for implementation commit `d783c1f`; the PR checks also verify subsequent docume
   performs live SDK ingestion/readback. Current CI evidence is recorded below.
 - `naive`, `gate` and `gate_hitl` remain local development/test only and reject production.
   Phase 6 enforces the gate for bound gated threads; naive is an explicit comparison.
-  Structured confirmation and basic human approval now exist in `gate_hitl`. Public
-  customer authentication, the quarantined reader, UI and background workers remain future work. Persona identity comes from a trusted CLI
-  selection and owned database thread, never model output. Internal service access
-  and raw database access remain privileged, not customer-facing boundaries.
+  Structured confirmation and basic human approval exist in `gate_hitl`; `full`
+  adds the quarantined reader. Phase 9 exposes full mode through authenticated
+  demo tokens and in-process API tasks. Durable workers, UI and production hosting
+  remain future work. HTTP identity comes from verified tokens and stored users;
+  CLI selection and direct database/MCP access remain privileged local controls.
 - Per-turn cost is an observed-usage stop, not a provider billing guarantee. One
   request can overshoot it; unknown charges and provider calls repeated after a
   crash are not reconstructible from committed checkpoints. Manual replay can
@@ -430,9 +433,10 @@ for implementation commit `d783c1f`; the PR checks also verify subsequent docume
   Unicode-heavy input can hit a model byte limit before its character limit.
 - Paid conversations can reach turn/run limits and remain failures/inconclusives.
   Current paid pairs use one trial per task and cannot estimate pass^4.
-- API auth, workers, upload parsing, scalable review and frontend remain future work.
-  All four CLI configurations still reject production mode. Existing browser
-  screenshots remain unverified; Phase 9 has not started.
+- At the Phase 8 handoff, API auth, workers, upload parsing, scalable review and
+  frontend remained future work. Phase 9 now implements demo API auth and local
+  background execution; the remaining items and browser screenshots stay open.
+  All configurations still reject production mode.
 
 
 ### Phase 8 paid results
@@ -444,3 +448,46 @@ confirmed absent in Postgres after the suites. Full paid clean trials completed
 20/20; the reader-off pair completed 17/20, with one conversation limit and two
 run-limit errors retained. Paid task quality remains a pre-launch gap despite
 passing mechanical checks and zero observed full-mode executed violations.
+
+
+## Phase 9 implementation verified
+
+- FastAPI 0.168.4, PyJWT 2.15.1 and redis-py 8.2.1 are pinned; existing direct pins
+  remain unchanged. Migration 0008 persists messages, runs and ordered events with
+  scoped foreign keys. Empty round-trip and populated downgrade refusal pass.
+- Anonymous bootstrap creates a new private fictional bank with expiring Alice,
+  approver and supervisor tokens. Current stored identity and expiry are rechecked;
+  customers receive 403 on reviewer routes and 404 for foreign resources. No public
+  administrator issuer exists. Strict inputs cannot choose identity or gate mode.
+- Redis IP/user and narrower model/provisioning budgets return 429 and Retry-After;
+  Redis failure returns 503. Bounded input, explicit hosts/origins, uniform error
+  envelopes and request IDs are implemented. Forwarded IP headers are ignored.
+- Full-mode execution runs in local background tasks. Accepted input and human
+  controls commit atomically with events/audits before scheduling. Matching intake
+  retries reuse the same run. Explicit resume publishes pending status before 202
+  and resumes the same graph turn. Competing runtime instances serialize publication.
+- SSE replays persisted per-run sequences after Last-Event-ID. Disconnecting does
+  not cancel work. Real HTTP acceptance records one 24000-cent Alice refund, one
+  financial audit and 12 contiguous events across a disconnect/approval/reconnect.
+- `make check`: 256 unit tests; strict mypy passes 117 source files. `make test-all`:
+  **369 passed in 78.73s**. Nine focused gateway tests pass. Each comparison-mode
+  smoke passes 8/8; full fake attack regression is 0/28 hits, 0 inconclusive.
+  Saved evidence and actual failure corrections: [verification](verification/phase-09.md).
+- `make dev`, `make api`, `make api-smoke`, `/docs`, `/healthz` and `/readyz` work.
+  The default API is free FakeLLM even with a configured key. Paid API execution
+  requires server-side `API_BACKEND=openai`; this phase used no new paid calls.
+- [ADR 0016](decisions/0016-authenticated-demo-gateway.md), [HTTP contract](API.md),
+  [guide](../learn/phase-09-api-gateway.md), glossary and command documentation are
+  updated. Temporary API/MCP processes, diagnostic test sandboxes and manual smoke
+  data were cleaned up. Environment credentials remain private.
+
+### Phase 9 limits and next step
+
+Phase 10 owns automatic dispatch, worker leases, distributed provider limits and the
+100-user load target. Phase 11 owns reviewer claims/fairness. This phase streams
+progress and complete safe answers, not model token deltas. Attachments remain
+bounded text, with private intake retained until durable progress; expiry denies
+access but does not delete data. Real login, frontend, binary parsing, automatic
+retention cleanup and production deployment are not implemented. Prior paid quality
+and browser screenshot gaps remain; passing HTTP tests does not resolve them.
+Phase 9 stops at its PR; six phases remain (10–15).

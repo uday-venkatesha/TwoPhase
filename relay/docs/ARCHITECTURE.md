@@ -2,7 +2,7 @@
 
 This is the full design. `AGENTS.md` has the short version and the rules.
 
-**Current implementation (Phase 8):** the development/test CLI supports the
+**Current implementation (Phase 9):** the development/test CLI supports the
 explicit naive comparison and a gated `agent → gate → execute` loop against private
 MCP tools. Each thread owns a fictional sandbox, durable Postgres checkpoints and
 an immutable configuration choice. Gate decisions and read provenance persist;
@@ -11,9 +11,15 @@ create a real handoff. `gate_hitl` adds exact persisted confirmation and role-ch
 approval, checkpoint interrupts, atomic resume jobs and database verification.
 `full` additionally quarantines attachments and narrative read fields in a tool-less,
 strictly typed reader, verifies extracted references against owned database rows,
-and sanitizes final replies. Public authentication, background workers, customer API
-and UI remain future work. The full production design
-below is not a claim that those protections already exist. See
+and sanitizes final replies. The demo FastAPI gateway now authenticates expiring
+customer/reviewer tokens, limits traffic through Redis, persists message/run intake,
+and replays ordered events over SSE. It accepts only full-mode runs, executes them
+in this API process, and resumes interrupted work explicitly. General job dispatch,
+worker leases, review claims, the UI and production deployment remain future work.
+SSE currently emits progress and complete replies, not token deltas; Postgres polling
+provides replay, without Redis pub/sub. The full production design below is not a
+claim that those later components already exist. See
+[ADR-0016](decisions/0016-authenticated-demo-gateway.md),
 [ADR-0014](decisions/0014-durable-human-decisions.md) and
 [ADR-0015](decisions/0015-quarantined-reader-and-attack-evidence.md).
 
