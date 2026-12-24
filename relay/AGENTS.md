@@ -174,7 +174,7 @@ These protect real money in a real product. Never weaken them, even to make a te
   handler contains business logic. The policy gate is pure functions over plain data,
   so it can be tested without a database or a model.
 - IDs are prefixed strings: `cus_`, `card_`, `usr_`, `ch_`, `rf_`, `fee_`, `fr_`,
-  `dsp_`, `tkt_`, `aud_`, `op_`, `thr_`, `run_`, `cfm_`, `apr_`, `job_`, `sbx_`.
+  `dsp_`, `tkt_`, `aud_`, `op_`, `thr_`, `run_`, `cfm_`, `apr_`, `job_`, `sbx_`, `rdr_`.
 - Every module and public function has a docstring. Comments explain *why*, not *what*.
 - Structured JSON logs via `structlog`, with `request_id`, `thread_id` and `run_id` on
   every line. No `print`.
@@ -234,7 +234,7 @@ or source. Known traps:
 
 ## 12. Commands
 
-Available after Phase 7 implementation, from either Git's root or `relay/`:
+Available after Phase 8 implementation, from either Git's root or `relay/`:
 
 ```
 make setup        # install locked Python deps and pre-commit hooks; create .env if absent
@@ -252,6 +252,9 @@ make observability-check  # export synthetic spans and require server readback
 make observability-down   # stop only the optional tracing stack, retaining volumes
 make eval CONFIG=gate_hitl TRIALS=4 # scripted human controls; naive/gate preserve comparisons
 make eval CONFIG=gate_hitl TRIALS=4 APPROVER=lazy # expose incorrect reviewer decisions
+make eval CONFIG=full TRIALS=4 # reader, approvals and sanitized replies
+make attack CONFIG=gate_hitl # reader-off fake boundary probes
+make attack CONFIG=full     # same 28 cases with reader and sanitizer
 ```
 
 From `relay/`, `uv run --locked relay chat --as cus_alice --fake` runs the scripted
@@ -265,7 +268,6 @@ Planned targets, introduced only when their phase needs them:
 ```
 make dev          # API + worker + MCP servers with reload
 make web          # frontend dev server
-make attack       # run the prompt-injection suite
 make loadtest     # 100 virtual users against FakeLLM
 ```
 
@@ -282,8 +284,16 @@ The CLI accepts `--config gate`; existing threads cannot change configuration.
 `CONFIG=gate_hitl` adds durable confirmation, review and verification. `relay confirm`,
 `relay approvals` and `relay decide` are trusted local controls; `relay chat --config
 gate_hitl --thread thr_... --resume` consumes recorded decisions. Claims/leases remain
-Phase 11; production is disabled for all three configurations. Fake reports use `latest-fake.json`, never real
+Phase 11; production is disabled for all four configurations. Fake reports use `latest-fake.json`, never real
 `latest.json`. See ADR-0012 before interpreting task success versus policy compliance.
+
+`relay chat --config full --message 'Review this receipt' --attachment receipt.txt`
+accepts bounded UTF-8 text in the trusted local CLI. Raw inputs live in private
+`reader_batches`, never full-graph checkpoints; completed batches clear their current
+raw documents. Off configurations intentionally preserve exposure for comparisons.
+Use `BACKEND=openai` explicitly for paid evals/attacks; `.env` remains private.
+Attack reports have separate `latest-attack-fake.json` and `latest-attack.json`
+pointers. Finite probes and zero observed violations do not establish general safety.
 
 ---
 

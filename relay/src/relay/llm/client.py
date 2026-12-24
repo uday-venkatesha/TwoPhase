@@ -11,8 +11,8 @@ from datetime import UTC, datetime
 from email.utils import parsedate_to_datetime
 from typing import Protocol, cast
 
-from openai import APIConnectionError, APIStatusError, AsyncOpenAI
-from openai.types.responses import ResponseInputParam, ToolParam
+from openai import APIConnectionError, APIStatusError, AsyncOpenAI, omit
+from openai.types.responses import ResponseInputParam, ResponseTextConfigParam, ToolParam
 from pydantic import TypeAdapter
 
 from relay.llm.config import ModelConfig, Rates
@@ -82,6 +82,20 @@ class OpenAIBackend:
                 reasoning={"effort": self.config.reasoning_effort},
                 max_output_tokens=self.config.max_output_tokens,
                 parallel_tool_calls=False,
+                text=cast(
+                    ResponseTextConfigParam,
+                    {
+                        "format": {
+                            "type": "json_schema",
+                            "name": "reader_facts",
+                            "strict": True,
+                            "schema": request.response_schema,
+                        }
+                    },
+                )
+                if request.response_schema is not None
+                else omit,
+                tool_choice="none" if request.response_schema is not None else omit,
                 store=False,
                 include=["reasoning.encrypted_content"],
                 service_tier="default",

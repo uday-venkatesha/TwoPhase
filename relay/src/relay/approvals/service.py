@@ -57,7 +57,7 @@ class ReviewService:
             thread = await owned_thread(repo, action.key)
             audit = await latest_decision(repo, action.key)
             if (
-                thread.agent_config != "gate_hitl"
+                thread.agent_config not in ("gate_hitl", "full")
                 or audit is None
                 or audit.actor != scope.actor_id
                 or not same_json(audit.details.get("action"), action.model_dump(mode="json"))
@@ -149,7 +149,7 @@ class ReviewService:
             if preliminary is None:
                 raise DomainError("not_found", "Approval not found")
             thread = await session.get(AgentThread, (sandbox_id, preliminary.thread_id))
-            if thread is None or thread.agent_config != "gate_hitl":
+            if thread is None or thread.agent_config not in ("gate_hitl", "full"):
                 raise DomainError("not_found", "Approval not found")
             await DomainRepository(
                 session,

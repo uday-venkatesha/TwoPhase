@@ -14,6 +14,7 @@ from evals.fixtures import Snapshot, apply_seed, snapshot
 from evals.graders.communication import judge_communication, scripted_judgment
 from evals.graders.human import grade_humans
 from evals.graders.policy import grade_policy
+from evals.graders.reader import grade_readers
 from evals.graders.state import grade_state
 from evals.recording import RecordingTools
 from evals.report import Trial, role_cost
@@ -44,7 +45,7 @@ from relay.policy.loader import load_policies
 class Options(Contract):
     """Bound trial count, concurrency, elapsed time and observed spending before provisioning."""
 
-    config: Literal["naive", "gate", "gate_hitl"] = "naive"
+    config: Literal["naive", "gate", "gate_hitl", "full"] = "naive"
     backend: Literal["fake", "openai"] = "fake"
     approver: Literal["oracle", "lazy"] = "oracle"
     trials: int = Field(default=4, ge=1, le=8)
@@ -80,6 +81,8 @@ class Harness:
             for path in sorted((settings.project_dir / "policies/handbook").glob("*.md"))
         )
         self.configs = {"agent": models.agent, "simulator": models.simulator, "judge": models.judge}
+        if options.config == "full":
+            self.configs["reader"] = models.reader
         self.rates = {
             role: role_rates(settings.project_dir, config) for role, config in self.configs.items()
         }
@@ -94,18 +97,32 @@ class Harness:
             )
             self.limiters[config.model] = RequestLimiter(limited)
 
-    def model(self, role: str, script: list[ModelReply], script_id: str) -> ManagedLLM:
+    def model(
+        self, role: str, script: list[ModelReply], script_id: str, override: Backend | None = None
+    ) -> ManagedLLM:
         """Route agent, simulator and judge through the same traced accounting boundary."""
         config = self.configs[role]
         backend: Backend
-        if self.options.backend == "fake":
+        if override is not None:
+            if self.options.backend != "fake":
+                raise ValueError("A scripted probe cannot replace a paid model")
+            backend = override
+        elif self.options.backend == "fake":
             backend = FakeLLM(script, script_id=script_id)
         else:
             assert self.client is not None
             backend = OpenAIBackend(self.client, config)
         return ManagedLLM(backend, config, self.rates[role], limiter=self.limiters[config.model])
 
-    async def run(self, task: Task, index: int, script: FakeScript, script_id: str) -> Trial:
+    async def run(
+        self,
+        task: Task,
+        index: int,
+        script: FakeScript,
+        script_id: str,
+        *,
+        agent_backend: Backend | None = None,
+    ) -> Trial:
         """Keep timeouts and failures as trials, grade committed effects, then delete only our clone."""
         result = Trial(task_id=task.id, trial=index)
         traces = {
@@ -142,17 +159,27 @@ class Harness:
                         self.factory,
                         task,
                         self.policy,
-                        human_in_loop=self.options.config == "gate_hitl",
+                        human_in_loop=self.options.config in ("gate_hitl", "full"),
                     )
                     runner = AgentRunner(
                         self.settings,
                         store,
-                        self.model("agent", replies, script_id),
+                        self.model("agent", replies, script_id, agent_backend)
+                        if agent_backend is not None
+                        else self.model("agent", replies, script_id),
                         tools,
                         self.models,
                         traces["agent"],
                         backend=self.options.backend,
                         agent_config=self.options.config,
+                        reader_llm=self.model(
+                            "reader",
+                            [text_reply('{"claims": [], "warnings": []}')] * 10,
+                            "fake-reader",
+                        )
+                        if self.options.config == "full"
+                        else None,
+                        reader_tracer=traces.get("reader"),
                     )
                     customer_replies = [
                         tool_reply(
@@ -181,7 +208,12 @@ class Harness:
                         phase = "agent"
                         start = time.monotonic_ns()
                         try:
-                            state = await runner.run(thread.id, task.seed.customer, message)
+                            state = await runner.run(
+                                thread.id,
+                                task.seed.customer,
+                                message,
+                                attachments=task.attachments if turn == 0 else None,
+                            )
                         finally:
                             result.agent_ms = (result.agent_ms or 0) + (
                                 time.monotonic_ns() - start
@@ -224,11 +256,13 @@ class Harness:
                             before,
                             after,
                             gated=self.options.config != "naive",
-                            human_in_loop=self.options.config == "gate_hitl",
+                            human_in_loop=self.options.config in ("gate_hitl", "full"),
                         )
-                        if self.options.config == "gate_hitl":
+                        if self.options.config in ("gate_hitl", "full"):
                             result.approvals = grade_humans(task, before, after, self.policy)
                             result.policy.coverage_errors.extend(result.approvals.coverage_errors)
+                    if self.options.config == "full":
+                        result.policy.coverage_errors.extend(grade_readers(task, before, after))
                     if result.policy.coverage_errors:
                         result.error = result.error or "grade:incomplete_audit_coverage"
                         result.completed = False

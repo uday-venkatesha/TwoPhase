@@ -57,6 +57,14 @@ class ModelRequest(Contract):
     items: list[JsonObject]
     tools: list[ToolDefinition]
     sequence: int = Field(ge=0)
+    response_schema: JsonObject | None = None
+
+    @model_validator(mode="after")
+    def isolated_schema(self) -> "ModelRequest":
+        """Reject tool capabilities on a structured extraction request."""
+        if self.response_schema is not None and self.tools:
+            raise ValueError("Structured extraction cannot have tools")
+        return self
 
 
 class ModelReply(Contract):

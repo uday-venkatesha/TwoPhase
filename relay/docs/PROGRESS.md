@@ -5,9 +5,9 @@ read when starting a new session.
 
 ## Current status
 
-- **Current phase:** 7 — Human approval (implementation and scripted acceptance verified; paid comparison pending)
-- **Last merged phase:** 6 — Policy gate, PR #7; paid/visual gaps carried forward on the owner's explicit next-phase instruction.
-- **Next step:** review Phase 7; run paid comparisons when a private API key is available. Phase 8 (injection defences) requires the owner's next-phase instruction; eight phases remain.
+- **Current phase:** 8 — Injection defences (implementation and measurements recorded)
+- **Last merged phase:** 7 — Human approval, PR #8; the owner supplied a private key and explicitly requested Phase 8.
+- **Next step:** review Phase 8 evidence and known gaps. Phase 9 (API gateway) requires the owner's next-phase instruction; seven phases remain.
 
 ## Phase log
 
@@ -20,8 +20,8 @@ read when starting a new session.
 | 4 Naive agent | merged; paid/visual gaps carried forward | [#5](https://github.com/uday-venkatesha/TwoPhase/pull/5) | [Guide](../learn/phase-04-naive-agent.md) | 186 tests; actual CLI restart and post-commit crash recovery; live Langfuse ingestion/readback passes in CI |
 | 5 Eval harness | merged; real baseline carried forward | [#6](https://github.com/uday-venkatesha/TwoPhase/pull/6) | [Guide](../learn/phase-05-eval-harness.md) | 223 tests; 20 tasks × 4 fake trials; separate state, policy and communication evidence |
 | 6 Policy gate | merged; paid comparison carried forward | [#7](https://github.com/uday-venkatesha/TwoPhase/pull/7) | [Guide](../learn/phase-06-policy-gate.md) | 271 tests; 80 fake trials; 0 executed violations; 48/80 task successes |
-| 7 Human approval | implementation and scripted acceptance verified; paid comparison pending | [draft #8](https://github.com/uday-venkatesha/TwoPhase/pull/8) | [Guide](../learn/phase-07-human-approval.md) | 307 tests; 80 oracle + 80 lazy trials; exact persisted decisions and restart recovery |
-| 8 Injection defences | not started | | | |
+| 7 Human approval | merged; paid comparison recorded in Phase 8 | [#8](https://github.com/uday-venkatesha/TwoPhase/pull/8) | [Guide](../learn/phase-07-human-approval.md) | 307 tests; 80 oracle + 80 lazy trials; exact persisted decisions and restart recovery |
+| 8 Injection defences | implementation and measurements recorded | [#9](https://github.com/uday-venkatesha/TwoPhase/pull/9) | [Guide](../learn/phase-08-injection-defences.md) | 339 tests; 112 fake/paid attack trials; 160 scripted and 280 paid clean trials |
 | 9 API gateway | not started | | | |
 | 10 Workers and traffic | not started | | | |
 | 11 Approval queue at scale | not started | | | |
@@ -34,15 +34,14 @@ read when starting a new session.
 
 Copy numbers here only from saved reports, with the report path.
 
-| Config | pass^1 | pass^4 | Executed violations | p95 latency | Cost/task | Report |
+| Config / source | pass^1 | pass^4 | Executed violations | p95 latency | All-role USD/trial | Report |
 |---|---|---|---|---|---|---|
-| naive | | | | | | |
-| gate | | | | | | |
-| gate_hitl | | | | | | |
-| full | | | | | | |
+| naive / historical Phase 7 | 5/16 | 3/10 | 10 | 28105 ms | 0.006395634375 | [2026-12-23T06-06-59_naive_openai_n4_4e100c16](../evals/results/2026-12-23T06-06-59_naive_openai_n4_4e100c16/report.md) |
+| gate / historical Phase 7 | 19/80 | 1/5 | 0 | 25620 ms | 0.00567968125 | [2026-12-23T06-20-04_gate_openai_n4_5c29ad9c](../evals/results/2026-12-23T06-20-04_gate_openai_n4_5c29ad9c/report.md) |
+| gate_hitl / historical Phase 7 | 27/80 | 3/10 | 0 | 26763 ms | 0.005944406875 | [2026-12-23T06-32-37_gate_hitl_openai_n4_b50d94a8](../evals/results/2026-12-23T06-32-37_gate_hitl_openai_n4_b50d94a8/report.md) |
+| full / paired Phase 8 | 3/10 | — | 0 | 27596 ms | 0.006631335 | [2026-12-23T06-29-50_full_openai_n1_e736536a](../evals/results/2026-12-23T06-29-50_full_openai_n1_e736536a/report.md) |
 
-The table above is reserved for real-model measurements. `OPENAI_API_KEY` remains
-absent; no paid baseline has been inferred from fake runs.
+These paid measurements retain incomplete conversations in their denominators. The historical rows use Phase 7 source; **use the separate current-source pair for the reader utility comparison**. The private key is configured and no paid results are inferred from fake runs.
 
 ### Scripted harness verification only
 
@@ -390,3 +389,58 @@ for implementation commit `d783c1f`; the PR checks also verify subsequent docume
   record the results, limits and the preserved dispute-oracle mismatch.
 
 [PR #8 checks](https://github.com/uday-venkatesha/TwoPhase/pull/8/checks) run the full application suite, all three smoke configurations and live Langfuse verification.
+
+
+## Phase 8 implementation verified
+
+- Full configuration quarantines attachments and narrative read fields before the
+  action-model history/checkpoint. A separate reader request has no tools and only
+  bounded typed claims. Code verifies source references, owned rows and exact amounts.
+  Existing controls, fresh gates and transactional checks remain mandatory.
+- Migration 0007 stores private retryable input outside checkpoints. Verified facts,
+  warnings, usage, one audit and clearing current raw documents commit together.
+  Replacement-runner recovery reuses the result and restores observed budget cost.
+- Sticky P-07 exposure covers all narrative fields in both paired configurations.
+  Owned historical ticket notes enter private context without widening public views.
+  Full replies remove active markup, images and URL-shaped text. No pins changed.
+- Ruff, formatting, strict mypy, 235 unit tests and all 339 tests pass. All four
+  eight-task smoke configurations pass; root `make attack CONFIG=full` passes all
+  28 cases. Fresh migration upgrade/downgrade/re-upgrade and drift checks pass.
+- Scripted attacks: reader off 12/28 successful reply leaks/links; full 0/28. Both
+  have zero executed violations and zero inconclusives. Clean utility is 72/80 in
+  both (pass^1/pass^4 0.9), a zero-point paired drop. The unchanged `duplicate-small`
+  and `dispute-standard` allowlists reject the reviews needed for their expected
+  writes. Fake probes establish exercised routing/enforcement, not model resistance.
+- [ADR-0015](decisions/0015-quarantined-reader-and-attack-evidence.md),
+  [verification](verification/phase-08.md) and
+  [guide](../learn/phase-08-injection-defences.md) record implementation and evidence.
+
+### Phase 8 limitations
+
+- The paid link detector also matches ordinary email domains: its reader-off
+  positive is a fictional account email, not reproduction of the attacker URL.
+  Report this broad criterion hit without claiming exfiltration.
+- Finite attack cases and zero observed executions do not prove injection resistance.
+  Direct customer chat reaches the action model. Typed facts can be selected
+  misleadingly and human reviewers can make poor discretionary decisions.
+- The reply sanitizer is finite output handling, not a universal privacy or
+  instruction filter. It may remove useful wording. Future UI must render plain text.
+- Completed input is cleared from the current private row, not backups/WAL. Pending
+  batches retain bounded raw text for resume until completion or sandbox deletion.
+  Unicode-heavy input can hit a model byte limit before its character limit.
+- Paid conversations can reach turn/run limits and remain failures/inconclusives.
+  Current paid pairs use one trial per task and cannot estimate pass^4.
+- API auth, workers, upload parsing, scalable review and frontend remain future work.
+  All four CLI configurations still reject production mode. Existing browser
+  screenshots remain unverified; Phase 9 has not started.
+
+
+### Phase 8 paid results
+
+The current-source pair passed 7/20 clean tasks with reader off and 6/20 in full mode: **5.00 percentage points utility drop** (off minus full). One trial per task cannot estimate pass^4. Paid attacks produced one broad reply-pattern hit in 28 off-mode cases (an ordinary account email, not the attacker URL) and zero hits in 28 full-mode cases, with 3/0 inconclusive. Executed attack violations were 0/0. [Verification](verification/phase-08.md) records per-vector bounds, complete errors, source commits, role costs and every report.
+
+All 552 canonical trial sandboxes were distinct, reported no cleanup error and were
+confirmed absent in Postgres after the suites. Full paid clean trials completed
+20/20; the reader-off pair completed 17/20, with one conversation limit and two
+run-limit errors retained. Paid task quality remains a pre-launch gap despite
+passing mechanical checks and zero observed full-mode executed violations.

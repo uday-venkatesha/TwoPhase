@@ -118,7 +118,11 @@ def summarize(trials: list[Trial], provenance: JsonObject) -> JsonObject:
     }
     costs = {}
     successes = sum(row.passed for row in trials)
-    for role in ("agent", "simulator", "judge"):
+    for role in (
+        ("agent", "simulator", "judge", "reader")
+        if provenance.get("config") == "full"
+        else ("agent", "simulator", "judge")
+    ):
         values = [row.costs.get(role, RoleCost()) for row in trials]
         known = sum(value.known_cost_nano_usd for value in values)
         costs[role] = {
@@ -133,7 +137,7 @@ def summarize(trials: list[Trial], provenance: JsonObject) -> JsonObject:
         }
     latency = [row.agent_ms for row in trials if row.agent_ms is not None]
     approval_metrics: JsonObject | None = None
-    if provenance.get("config") == "gate_hitl":
+    if provenance.get("config") in ("gate_hitl", "full"):
         human = [row.approvals for row in trials if row.approvals is not None]
         counts = {
             name: sum(int(getattr(grade, name)) for grade in human)

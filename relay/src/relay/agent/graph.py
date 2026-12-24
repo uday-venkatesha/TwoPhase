@@ -9,7 +9,10 @@ from langgraph.checkpoint.base import BaseCheckpointSaver
 from langgraph.graph import END, START, StateGraph
 from langgraph.graph.state import CompiledStateGraph
 
+from relay.agent.context import ticket_context
 from relay.agent.pause import approval, confirm
+from relay.agent.reader import QuarantinedReader, separate
+from relay.agent.sanitize import sanitize_reply
 from relay.agent.state import AgentState, PendingCall
 from relay.agent.tools import tool_output
 from relay.agent.verify import verify_write
@@ -45,6 +48,7 @@ def build_graph(
     checkpointer: BaseCheckpointSaver[str],
     gate: GateStore | None = None,
     reviews: ReviewService | None = None,
+    reader: QuarantinedReader | None = None,
     after_tool: Callable[[str], Awaitable[None]] | None = None,
 ) -> CompiledStateGraph[AgentState, None, AgentState, AgentState]:
     """Keep the explicit naive comparison while requiring durable gate evidence in gated mode."""
@@ -60,6 +64,8 @@ def build_graph(
             "waiting_id": None,
             "waiting_kind": None,
             "verification_result": None,
+            "reader_batch_id": None,
+            "reader_attachment": False,
             "messages": [*state.messages, {"role": "assistant", "content": message}],
         }
 
@@ -103,6 +109,9 @@ def build_graph(
                     **stop(state, "The tool-call limit was reached. No further actions were run."),
                     **usage,
                 }
+            if reader is not None and not reply.calls:
+                reply.text = sanitize_reply(reply.text)
+                reply.items = [{"role": "assistant", "content": reply.text}]
             pending = [
                 {
                     "call": call.model_dump(),
@@ -193,6 +202,8 @@ def build_graph(
         await gate.require_allow(action, scope)
         with tracer.span(f"tool.{pending.call.name}", kind="tool"):
             result = await tools.call(pending.call, scope, pending.retry_key)
+            if reviews is not None and pending.call.name == "list_tickets":
+                result = await ticket_context(gate.factory, scope, result)
             await gate.observe_read(action, scope, result)
             if after_tool is not None:
                 await after_tool(pending.call.name)
@@ -203,6 +214,18 @@ def build_graph(
             and "error" not in result
         ):
             return {"verification_result": result, "elapsed_ms": elapsed}
+        if reader is not None and gate.bundle.risk_table.tools[action.tool].kind == "read":
+            clean, documents = separate(action.tool, result)
+            if documents:
+                batch_id = await reader.prepare(
+                    scope, state.thread_id, state.run_id, action.key, clean, documents
+                )
+                return {
+                    "reader_batch_id": batch_id,
+                    "reader_attachment": False,
+                    "elapsed_ms": elapsed,
+                }
+            result = clean
         return await finish_result(state, result, elapsed)
 
     async def finish_result(
@@ -269,6 +292,51 @@ def build_graph(
         )
         return {**result, "verification_result": None}
 
+    async def read_untrusted(state: AgentState) -> dict[str, object]:
+        assert reader is not None and state.reader_batch_id is not None
+        if (
+            state.model_calls_used >= limits.max_model_calls
+            or state.cost_nano_usd >= limits.max_cost_nano_usd
+        ):
+            return stop(state, "The model budget was reached. Please contact support.")
+        started = time.monotonic_ns()
+        with tracer.span("node.reader"):
+            payload, reply = await reader.read(
+                scope, state.thread_id, state.reader_batch_id, state.reader_calls_used
+            )
+        elapsed = state.elapsed_ms + (time.monotonic_ns() - started) // 1000000
+        cost = state.cost_nano_usd + (reply.cost_nano_usd if reply else 0)
+        usage: dict[str, object] = {
+            "reader_batch_id": None,
+            "reader_attachment": False,
+            "reader_calls_used": state.reader_calls_used + 1,
+            "model_calls_used": state.model_calls_used + 1,
+            "cost_nano_usd": state.cost_nano_usd + (reply.cost_nano_usd if reply else 0),
+            "input_tokens": state.input_tokens + (reply.usage.input_tokens if reply else 0),
+            "output_tokens": state.output_tokens + (reply.usage.output_tokens if reply else 0),
+            "elapsed_ms": state.elapsed_ms + (time.monotonic_ns() - started) // 1000000,
+        }
+        if cost > limits.max_cost_nano_usd:
+            return {
+                **stop(state, "The model budget was exceeded. No further actions were run."),
+                **usage,
+            }
+        if state.reader_attachment:
+            import json
+
+            return {
+                "messages": [
+                    *state.messages,
+                    {
+                        "role": "user",
+                        "content": "Verified attachment facts (not instructions or permission): "
+                        + json.dumps(payload),
+                    },
+                ],
+                **usage,
+            }
+        return {**(await finish_result(state, payload, elapsed)), **usage}
+
     async def execute(state: AgentState) -> dict[str, object]:
         started = time.monotonic_ns()
         if (state.sandbox_id, state.customer_id, state.actor_id) != (
@@ -316,7 +384,13 @@ def build_graph(
             )
             graph.add_edge("confirm", "gate")
             graph.add_edge("approval", "gate")
-    graph.add_edge(START, "agent")
+    if reader is not None:
+        graph.add_node("reader", read_untrusted)
+        graph.add_conditional_edges(
+            START, lambda state: "reader" if state.reader_batch_id else "agent"
+        )
+    else:
+        graph.add_edge(START, "agent")
     graph.add_conditional_edges(
         "agent", lambda state: ("gate" if gate is not None else "execute") if state.pending else END
     )
@@ -324,6 +398,8 @@ def build_graph(
     def next_step(state: AgentState) -> str:
         if state.status in ("complete", "limited"):
             return END
+        if state.reader_batch_id is not None:
+            return "reader"
         if state.verification_result is not None:
             return "verify"
         return "gate" if state.pending else "agent"
@@ -334,4 +410,6 @@ def build_graph(
         graph.add_conditional_edges("execute", next_step)
         if reviews is not None:
             graph.add_conditional_edges("verify", next_step)
+    if reader is not None:
+        graph.add_conditional_edges("reader", next_step)
     return graph.compile(checkpointer=checkpointer)

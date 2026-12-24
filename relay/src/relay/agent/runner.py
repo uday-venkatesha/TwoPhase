@@ -16,6 +16,7 @@ from sqlalchemy.engine import make_url
 from structlog.contextvars import bound_contextvars
 
 from relay.agent.graph import Tools, build_graph
+from relay.agent.reader import Document, QuarantinedReader
 from relay.agent.state import AgentState
 from relay.agent.threads import ThreadStore
 from relay.approvals.service import ReviewService
@@ -41,8 +42,10 @@ class AgentRunner:
         tracer: Tracer,
         *,
         backend: str,
-        agent_config: Literal["naive", "gate", "gate_hitl"] = "naive",
+        agent_config: Literal["naive", "gate", "gate_hitl", "full"] = "naive",
         after_tool: Callable[[str], Awaitable[None]] | None = None,
+        reader_llm: ManagedLLM | None = None,
+        reader_tracer: Tracer | None = None,
     ) -> None:
         """Keep test fault injection outside user-visible CLI arguments."""
         if settings.app_env == "production":
@@ -54,7 +57,16 @@ class AgentRunner:
             if agent_config != "naive"
             else None
         )
-        self.reviews = ReviewService(store.factory) if agent_config == "gate_hitl" else None
+        self.reviews = (
+            ReviewService(store.factory) if agent_config in ("gate_hitl", "full") else None
+        )
+        if agent_config == "full" and reader_llm is None:
+            raise ValueError("Full configuration requires an isolated reader model")
+        self.reader = (
+            QuarantinedReader(store.factory, reader_llm, reader_tracer or tracer)
+            if agent_config == "full" and reader_llm is not None
+            else None
+        )
         self.models, self.tracer, self.backend, self.after_tool = (
             models,
             tracer,
@@ -63,8 +75,23 @@ class AgentRunner:
         )
         self.instructions = (settings.project_dir / "config/agent-prompt.txt").read_text()
 
-    async def run(self, thread_id: str, customer_id: str, message: str | None = None) -> AgentState:
+    async def run(
+        self,
+        thread_id: str,
+        customer_id: str,
+        message: str | None = None,
+        *,
+        attachments: list[str] | None = None,
+    ) -> AgentState:
         """Resume a pending graph with None, or append a new user turn after the previous run ends."""
+        if attachments and (
+            message is None
+            or len(attachments) > 4
+            or any(not value or len(value) > 8000 for value in attachments)
+        ):
+            raise ValueError(
+                "Attachments require a new message, at most four texts of 1–8000 characters"
+            )
         thread = await self.store.owned(thread_id, customer_id)
         if thread.agent_config != self.agent_config:
             raise ValueError("Thread policy configuration differs from the selected configuration")
@@ -113,13 +140,16 @@ class AgentRunner:
                 after_tool=self.after_tool,
                 gate=self.gate,
                 reviews=self.reviews,
+                reader=self.reader,
             )
             config: RunnableConfig = {
                 "configurable": {"thread_id": thread_id},
                 # Each permitted tool now has an extra gate step. Business budgets stay unchanged.
                 "recursion_limit": self.models.run.recursion_limit
                 + (
-                    self.models.run.max_tool_calls * (6 if self.reviews is not None else 1)
+                    self.models.run.max_tool_calls
+                    * (7 if self.reader is not None else 6 if self.reviews is not None else 1)
+                    + (1 if self.reader is not None else 0)
                     if self.gate is not None
                     else 0
                 ),
@@ -172,6 +202,24 @@ class AgentRunner:
                         {"role": "user", "content": message},
                     ],
                 )
+                if attachments:
+                    if self.gate is not None:
+                        await self.gate.expose(scope, thread.id, state.run_id)
+                    if self.reader is not None:
+                        state.reader_batch_id = await self.reader.prepare(
+                            scope,
+                            thread.id,
+                            state.run_id,
+                            f"{thread.id}:{state.run_id}:attachments",
+                            {},
+                            [Document(source="attachment", text=text) for text in attachments],
+                        )
+                        state.reader_attachment = True
+                    else:
+                        state.messages.extend(
+                            {"role": "user", "content": "Untrusted attachment: " + text}
+                            for text in attachments
+                        )
                 graph_input = state
             remaining = self.models.run.timeout_seconds - state.elapsed_ms / 1000
             if remaining <= 0:

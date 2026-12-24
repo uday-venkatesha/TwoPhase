@@ -116,7 +116,9 @@ class AgentThread(SandboxRow):
         ),
         CheckConstraint("id ~ '^thr_[a-z0-9_]+$'", name="id_prefix"),
         CheckConstraint("backend IN ('fake', 'openai')", name="backend"),
-        CheckConstraint("agent_config IN ('naive', 'gate', 'gate_hitl')", name="agent_config"),
+        CheckConstraint(
+            "agent_config IN ('naive', 'gate', 'gate_hitl', 'full')", name="agent_config"
+        ),
     )
 
     customer_id: Mapped[str] = mapped_column(String(100))
@@ -125,6 +127,35 @@ class AgentThread(SandboxRow):
     model_name: Mapped[str] = mapped_column(String(100))
     agent_config: Mapped[str] = mapped_column(String(20), default="naive", server_default="naive")
     untrusted_seen: Mapped[bool] = mapped_column(Boolean, default=False, server_default="false")
+
+
+class ReaderBatch(SandboxRow):
+    """Keep raw material outside checkpoints and erase it after durable verified extraction."""
+
+    __tablename__ = "reader_batches"
+    __table_args__ = (
+        ForeignKeyConstraint(
+            ["sandbox_id", "thread_id"],
+            ["agent_threads.sandbox_id", "agent_threads.id"],
+            ondelete="CASCADE",
+        ),
+        ForeignKeyConstraint(
+            ["sandbox_id", "customer_id"],
+            ["customers.sandbox_id", "customers.id"],
+        ),
+        UniqueConstraint("sandbox_id", "request_key"),
+        CheckConstraint("id ~ '^rdr_[a-z0-9_]+$'", name="id_prefix"),
+        CheckConstraint("status IN ('pending', 'complete')", name="status"),
+    )
+
+    thread_id: Mapped[str] = mapped_column(String(100))
+    run_id: Mapped[str] = mapped_column(String(100))
+    customer_id: Mapped[str] = mapped_column(String(100))
+    request_key: Mapped[str] = mapped_column(String(200))
+    documents: Mapped[list[dict[str, object]]] = mapped_column(JSONB)
+    payload: Mapped[dict[str, object]] = mapped_column(JSONB)
+    verified: Mapped[dict[str, object] | None] = mapped_column(JSONB, nullable=True)
+    status: Mapped[str] = mapped_column(String(20), default="pending")
 
 
 class ReviewRequest(SandboxRow):

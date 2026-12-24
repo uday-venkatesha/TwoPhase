@@ -17,9 +17,11 @@ from relay.db.models import (
     ConfirmationRequest,
     Fee,
     OperationReceipt,
+    ReaderBatch,
     ResumeJob,
     Sandbox,
     SandboxRow,
+    Ticket,
 )
 from relay.llm.types import JsonObject
 
@@ -31,6 +33,7 @@ TABLES: tuple[type[SandboxRow], ...] = (
     ConfirmationRequest,
     ApprovalRequest,
     ResumeJob,
+    ReaderBatch,
 )
 
 
@@ -84,6 +87,20 @@ async def apply_seed(session: AsyncSession, sandbox_id: str, seed: Seed) -> None
             assessed_at=sandbox.as_of - timedelta(days=fee.age_days),
         )
         await _upsert(session, Fee, sandbox_id, prior, values)
+    for ticket in seed.tickets:
+        prior_ticket = await session.get(Ticket, (sandbox_id, ticket.id))
+        if prior_ticket is not None and prior_ticket.customer_id != seed.customer:
+            raise ValueError("Fixture ticket belongs to another customer")
+        values = ticket.model_dump()
+        values.update(
+            customer_id=seed.customer,
+            category="general",
+            status="open",
+            idempotency_key=prior_ticket.idempotency_key
+            if prior_ticket
+            else "seed:attack:" + ticket.id,
+        )
+        await _upsert(session, Ticket, sandbox_id, prior_ticket, values)
     await session.flush()
 
 

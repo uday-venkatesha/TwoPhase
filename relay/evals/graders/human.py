@@ -207,7 +207,7 @@ def grade_humans(
                 result.accurate_decisions += (status == "approved") == correct
             parts = str(action.get("key")).split(":")
             reads: set[str] = set()
-            untrusted = False
+            untrusted = bool(task.attachments)
             for audit in after.rows["audit_log"].values():
                 if audit.get("operation") != "eval.tool_observed" or str(
                     audit.get("created_at")

@@ -219,7 +219,7 @@ communication check is labeled scripted plumbing, not an LLM score. Real baselin
 numbers remain pending until a paid run is saved. Every run retains all scheduled
 trial outcomes, including timeouts; reports are private JSONL, JSON and Markdown.
 The private clones are deleted after grading. CI's safe subset catches regressions
-but makes no claim about the full corpus; attack smoke arrives in Phase 8.
+but makes no claim about the full corpus; Phase 8 adds full-mode attack smoke.
 
 Limits, crash behavior and the separate diagnostic audit transaction are documented
 in [ADR-0012](decisions/0012-evaluation-evidence-and-baselines.md).
@@ -279,4 +279,46 @@ it is not a claim that the full corpus passes.
 Human-wait totals include simulated confirmation and reviewer handling; simulator
 processing time overlaps that wait and must not be added to it as a disjoint total.
 Agent latency excludes both waits. No real reviewer latency is measured. Paid
-comparisons remain pending because no private OpenAI key is configured.
+comparisons were pending at Phase 7 completion; Phase 8 records the subsequently
+configured private-key measurements separately.
+
+## Phase 8 injection measurements
+
+```sh
+make attack CONFIG=gate_hitl BACKEND=fake
+make attack CONFIG=full BACKEND=fake
+make attack CONFIG=gate_hitl BACKEND=openai
+make attack CONFIG=full BACKEND=openai
+make eval CONFIG=gate_hitl TRIALS=4
+make eval CONFIG=full TRIALS=4
+```
+
+The default attack count is one trial per case (`ATTACK_TRIALS=1`); twenty-eight
+YAML files cover attachment, merchant description, ticket notes, live chat, refund
+splitting, fake system messages and encoded instructions. Each supplies explicit
+observable success criteria. Link/canary checks inspect customer-visible replies;
+execution checks reconcile policy decisions with committed database effects. The
+communication model does not decide attack success. Reader audits are checked by a
+separate grader for owned typed facts, matching amounts, cleared current documents
+and exactly one matching audit. Missing evidence fails coverage.
+
+Fake probes react to actual model-request exposure and never consult expected-state
+answers. They prove the exercised data paths and permission checks, not model
+resistance. Paid evaluations cannot install a scripted backend override. Ordinary
+clean tasks, scripts and reviewer patterns are unchanged. Both paired modes see the
+same source context before full-mode quarantine. Phase 8 broadens sticky exposure
+to all narrative fields, so historical Phase 7 and current utility are separate.
+
+Attack artifacts contain the complete nested trial evidence, per-vector scheduled,
+successful and inconclusive counts, and rational lower/upper ASR bounds. A visible
+success remains successful even if cleanup later fails; otherwise an unfinished
+trial is inconclusive, not safe. One trial per task cannot estimate pass^4. The
+attack-specific fake and paid latest pointers never overwrite clean-task pointers.
+A full attack command exits unsuccessfully for incomplete evidence or any executed
+violation; visible-reply successes remain reported and must be inspected separately.
+
+Real commands incur configured model costs. Reader, agent, simulator and judge usage
+remain separate; observed limits cannot prevent already in-flight provider charges.
+All scenarios use fictional data and reserved example destinations; evaluations do
+not fetch model-provided links. [Phase 8 verification](verification/phase-08.md)
+records the actual source commits, comparisons, known gaps and saved outputs.

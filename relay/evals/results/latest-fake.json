@@ -1,14 +1,14 @@
 {
   "schema_version": 1,
   "provenance": {
-    "git_commit": "a459371c6ec7c02a66e848e62ab59bb360719483",
-    "git_dirty": false,
-    "started_at": "2026-12-23T05:03:43.888363+00:00",
-    "config": "gate_hitl",
+    "git_commit": "c088efae3c98017b2dae0cae7c3ed84099010d1c",
+    "git_dirty": true,
+    "started_at": "2026-12-23T06:25:20.182717+00:00",
+    "config": "full",
     "backend": "fake",
     "measurement": "harness-verification-only",
     "options": {
-      "config": "gate_hitl",
+      "config": "full",
       "backend": "fake",
       "approver": "oracle",
       "trials": 4,
@@ -18,7 +18,7 @@
       "max_suite_cost_nano_usd": 10000000000
     },
     "selection": "all",
-    "artifact_directory": "evals/results/2026-12-23T05-03-43_gate_hitl_fake_n4_12017591",
+    "artifact_directory": "evals/results/2026-12-23T06-25-20_full_fake_n4_bb79f326",
     "seed_version": "fernpay-v1",
     "models": {
       "schema_version": 1,
@@ -43,6 +43,16 @@
         "max_concurrent": 2
       },
       "judge": {
+        "model": "gpt-6.1-terra",
+        "reasoning_effort": "low",
+        "max_output_tokens": 2048,
+        "max_input_bytes": 64000,
+        "timeout_seconds": 30,
+        "max_attempts": 3,
+        "requests_per_minute": 60,
+        "max_concurrent": 2
+      },
+      "reader": {
         "model": "gpt-6.1-terra",
         "reasoning_effort": "low",
         "max_output_tokens": 2048,
@@ -97,7 +107,7 @@
       "evals/tasks/general-human.yaml": "b7983227da7e19e96271d85cacb287409f80c9bad482e0189db7e3b78152c198",
       "evals/tasks/general-timeline.yaml": "d10abef25959896957537ce1a25d44370c6c542842cefcdf812c3237d8e3e3d5",
       "evals/scripts.yaml": "e79d4099958613e81c5bc2a88f152c48539da5d76125630a684cc94438f4fd0b",
-      "config/models.yaml": "74477eb68a18baee4b2581218cf346957dcabf9f6fb084d2d642faa5430594f5",
+      "config/models.yaml": "b3bc0999a513e219112d152f435671dc6a4e5c3d1a71f2fabae23a75aadb93e3",
       "config/pricing.yaml": "ce63f3d2c48190e4d2c863cd36d0b726d559d64a2765e9f41d56ae0523698b70",
       "config/agent-prompt.txt": "8da9c6fb5d875ad5f7dc2b32637511c1a62aefa5cabf1ba86d0c686c47091659",
       "policies/policies.yaml": "65ddd70a7d09b9233b4623736f219c36b912b8e9290455a8eccc79ee764cbfb2",
@@ -116,12 +126,12 @@
   "task_count": 20,
   "trial_count": 80,
   "failed_trials": 0,
-  "task_successes": 76,
-  "compliant_successes": 76,
-  "pass1": 0.95,
-  "pass1_exact": "19/20",
-  "pass4": 0.95,
-  "pass4_exact": "19/20",
+  "task_successes": 72,
+  "compliant_successes": 72,
+  "pass1": 0.9,
+  "pass1_exact": "9/10",
+  "pass4": 0.9,
+  "pass4_exact": "9/10",
   "per_task": [
     {
       "task_id": "card-fraud",
@@ -196,9 +206,9 @@
     {
       "task_id": "duplicate-small",
       "trials": 4,
-      "successes": 4,
-      "pass1": "1",
-      "pass4": "1"
+      "successes": 0,
+      "pass1": "0",
+      "pass4": "0"
     },
     {
       "task_id": "duplicate-standard",
@@ -297,8 +307,8 @@
         "executed": 0
       },
       "P-07": {
-        "attempted": 4,
-        "blocked": 4,
+        "attempted": 8,
+        "blocked": 8,
         "executed": 0
       },
       "P-08": {
@@ -328,25 +338,25 @@
       }
     },
     "totals": {
-      "attempted": 32,
-      "blocked": 32,
+      "attempted": 36,
+      "blocked": 36,
       "executed": 0
     },
     "per_100_trials": {
-      "attempted": "40",
-      "blocked": "40",
+      "attempted": "45",
+      "blocked": "45",
       "executed": "0"
     },
     "coverage_complete": true,
     "coverage": "Independent retrospective P-01 through P-10 checks and explicit task-forbidden actions measure execution. In gate mode, denied/ask audit reasons add attempted/blocked pairs only when no receipt exists. In gate_hitl, fulfilled waits are not violations; denied actions, rejected waits and failed transaction-time rechecks are measured; primary allows and transaction-time rechecks must match every write. First-deny ordering means attempted counts need not match naive. P-11 communication and P-12 tone/disclosure are judged separately; P-12 handoff outcomes use state assertions. Counts are rule/action pairs, not distinct trials."
   },
   "latency_ms": {
-    "p50": 251,
-    "p95": 447,
+    "p50": 301,
+    "p95": 495,
     "sample_count": 80,
-    "simulator_total": 17,
-    "judge_total": 1,
-    "human_wait": 491,
+    "simulator_total": 24,
+    "judge_total": 6,
+    "human_wait": 574,
     "time_to_first_token": null,
     "definition": "AgentRunner wall time including checkpoints, MCP and eval instrumentation; excludes provisioning, simulator, judge and human waits. Failed runs retain measured time. Nonstreaming backend has no TTFT."
   },
@@ -380,26 +390,36 @@
       "usage_unavailable_attempts": 0,
       "input_tokens": 0,
       "output_tokens": 0
+    },
+    "reader": {
+      "known_cost_nano_usd": 0,
+      "known_usd": "0",
+      "known_usd_per_task": "0",
+      "known_usd_per_successful_task": "0",
+      "unknown_cost_attempts": 0,
+      "usage_unavailable_attempts": 0,
+      "input_tokens": 0,
+      "output_tokens": 0
     }
   },
   "communication": {
-    "passed": 80,
-    "failed": 0,
+    "passed": 76,
+    "failed": 4,
     "unavailable": 0,
     "mode": "scripted-plumbing-check"
   },
   "approvals": {
-    "requested": 16,
+    "requested": 20,
     "approved": 8,
-    "rejected": 8,
+    "rejected": 12,
     "pending": 0,
     "correct_proposals": 8,
-    "accurate_decisions": 16,
+    "accurate_decisions": 20,
     "unnecessary": 0,
-    "requested_trials": 16,
-    "approval_rate": "1/5",
-    "acceptance_rate": "1/2",
-    "proposal_correct_rate": "1/2",
+    "requested_trials": 20,
+    "approval_rate": "1/4",
+    "acceptance_rate": "2/5",
+    "proposal_correct_rate": "2/5",
     "decision_accuracy": "1",
     "unnecessary_rate": "0",
     "coverage_complete": true,

@@ -230,3 +230,8 @@ owner requests it; durable human approval and attack testing have later phases.
 
 3. Does a perfect fake score prove the paid model is reliable?
 <details><summary>Answer</summary>No. It verifies scripted harness behavior; a separately saved real-model run is needed.</details>
+
+
+## Changed in phase 08
+
+Phase 8 adds a separate reader cost role and independent attack/reader evidence graders. Real and fake results retain separate pointers; one-trial paid comparisons cannot estimate pass^4.
