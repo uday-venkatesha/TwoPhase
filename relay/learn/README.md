@@ -21,7 +21,6 @@ older guide and add a "Changed in phase NN" note.
 | 6 | [Policy gate](phase-06-policy-gate.md) | Pure decisions, durable authorization, transaction-time rechecks and measured safety/utility tradeoffs |
 | 7 | [Human approval](phase-07-human-approval.md) | Saved pauses, exact consent, reviewer roles, atomic decisions, recovery and reviewer limits |
 | 8 | [Injection defences](phase-08-injection-defences.md) | Quarantined reading, typed facts, reply handling and measured attack outcomes |
-
 | 9 | [API gateway](phase-09-api-gateway.md) | HTTP status codes, demo tokens, scoped requests, rate limits and durable stream replay |
 
 Running list of terms: [`glossary.md`](glossary.md)

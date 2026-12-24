@@ -99,6 +99,7 @@ Paths below are relative to `relay/`, except the root forwarding Makefile.
 | `docs/PROGRESS.md` | Records this phase and carries quality gaps forward. |
 | `AGENTS.md` | Updates available commands and implementation boundaries. |
 | `learn/README.md` | Adds this guide to the index. |
+| `learn/phase-08-injection-defences.md` | Notes gateway authentication and private intake retention. |
 | `learn/glossary.md` | Defines the new vocabulary. |
 | `learn/phase-09-api-gateway.md` | Explains the gateway you are reading about. |
 
