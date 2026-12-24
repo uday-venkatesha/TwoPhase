@@ -120,6 +120,7 @@ def configure_logging(
     secrets = list(sensitive_values)
     for secret in (
         settings.internal_service_token,
+        settings.api_signing_key,
         settings.openai_api_key,
         settings.langfuse_secret_key,
     ):

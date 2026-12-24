@@ -1,6 +1,7 @@
 """Authorize a thread before checkpoint access, serialize its runs and resume pending steps."""
 
 import asyncio
+import re
 from collections.abc import Awaitable, Callable
 from datetime import UTC, datetime
 from typing import Literal
@@ -82,6 +83,7 @@ class AgentRunner:
         message: str | None = None,
         *,
         attachments: list[str] | None = None,
+        new_run_id: str | None = None,
     ) -> AgentState:
         """Resume a pending graph with None, or append a new user turn after the previous run ends."""
         if attachments and (
@@ -92,6 +94,8 @@ class AgentRunner:
             raise ValueError(
                 "Attachments require a new message, at most four texts of 1–8000 characters"
             )
+        if new_run_id is not None and not re.fullmatch(r"run_[a-z0-9_]{1,96}", new_run_id):
+            raise ValueError("Invalid caller-assigned run identifier")
         thread = await self.store.owned(thread_id, customer_id)
         if thread.agent_config != self.agent_config:
             raise ValueError("Thread policy configuration differs from the selected configuration")
@@ -156,6 +160,9 @@ class AgentRunner:
             }
             snapshot = await graph.aget_state(config)
             previous = AgentState.model_validate(snapshot.values) if snapshot.values else None
+            if previous is not None and previous.run_id == new_run_id:
+                # A retried HTTP intake resumes this exact run, without appending its message twice.
+                message = None
             graph_input: AgentState | Command[str] | None
             if previous and (
                 previous.thread_id,
@@ -194,7 +201,7 @@ class AgentRunner:
                 state = AgentState(
                     thread_id=thread.id,
                     **scope.model_dump(),
-                    run_id=f"run_{uuid4().hex}",
+                    run_id=new_run_id or f"run_{uuid4().hex}",
                     started_at=datetime.now(UTC).isoformat(),
                     model_index=previous.model_index if previous else 0,
                     messages=[

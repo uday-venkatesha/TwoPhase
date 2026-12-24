@@ -4,6 +4,7 @@ from datetime import datetime
 
 from pgvector.sqlalchemy import Vector
 from sqlalchemy import (
+    BigInteger,
     Boolean,
     CheckConstraint,
     Computed,
@@ -15,6 +16,7 @@ from sqlalchemy import (
     Text,
     UniqueConstraint,
     func,
+    text,
 )
 from sqlalchemy.dialects.postgresql import JSONB, TSVECTOR
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column
@@ -107,6 +109,8 @@ class AgentThread(SandboxRow):
     __tablename__ = "agent_threads"
     __table_args__ = (
         UniqueConstraint("id"),
+        UniqueConstraint("sandbox_id", "id", "customer_id"),
+        UniqueConstraint("sandbox_id", "actor_id", "client_key"),
         ForeignKeyConstraint(
             ["sandbox_id", "customer_id"], ["customers.sandbox_id", "customers.id"]
         ),
@@ -127,6 +131,7 @@ class AgentThread(SandboxRow):
     model_name: Mapped[str] = mapped_column(String(100))
     agent_config: Mapped[str] = mapped_column(String(20), default="naive", server_default="naive")
     untrusted_seen: Mapped[bool] = mapped_column(Boolean, default=False, server_default="false")
+    client_key: Mapped[str | None] = mapped_column(String(100))
 
 
 class ReaderBatch(SandboxRow):
@@ -467,3 +472,105 @@ BUSINESS_MODELS: tuple[type[SandboxRow], ...] = (
     Dispute,
     Ticket,
 )
+
+
+class Message(SandboxRow):
+    """Persist authenticated intake and final replies without exposing private attachment inputs."""
+
+    __tablename__ = "messages"
+    __table_args__ = (
+        ForeignKeyConstraint(
+            ["sandbox_id", "thread_id", "customer_id"],
+            ["agent_threads.sandbox_id", "agent_threads.id", "agent_threads.customer_id"],
+            ondelete="CASCADE",
+        ),
+        UniqueConstraint("sandbox_id", "thread_id", "request_key"),
+        UniqueConstraint("sandbox_id", "id", "customer_id"),
+        CheckConstraint("id ~ '^msg_[a-z0-9_]+$'", name="id_prefix"),
+        CheckConstraint("role IN ('user', 'assistant')", name="role"),
+        CheckConstraint("length(content) BETWEEN 1 AND 2000", name="content_size"),
+    )
+
+    thread_id: Mapped[str] = mapped_column(String(100))
+    customer_id: Mapped[str] = mapped_column(String(100))
+    request_key: Mapped[str] = mapped_column(String(200))
+    role: Mapped[str] = mapped_column(String(20))
+    content: Mapped[str] = mapped_column(Text)
+    input_attachments: Mapped[list[str]] = mapped_column(JSONB, default=list)
+    request_digest: Mapped[str] = mapped_column(String(64))
+
+
+class Run(SandboxRow):
+    """Keep a durable API view of one graph run while execution remains in-process."""
+
+    __tablename__ = "runs"
+    __table_args__ = (
+        ForeignKeyConstraint(
+            ["sandbox_id", "thread_id", "customer_id"],
+            ["agent_threads.sandbox_id", "agent_threads.id", "agent_threads.customer_id"],
+            ondelete="CASCADE",
+        ),
+        ForeignKeyConstraint(
+            ["sandbox_id", "message_id", "customer_id"],
+            ["messages.sandbox_id", "messages.id", "messages.customer_id"],
+            ondelete="CASCADE",
+        ),
+        UniqueConstraint("sandbox_id", "message_id"),
+        UniqueConstraint("sandbox_id", "id", "customer_id"),
+        CheckConstraint("id ~ '^run_[a-z0-9_]+$'", name="id_prefix"),
+        CheckConstraint(
+            "status IN ('pending', 'running', 'awaiting_confirmation', 'awaiting_approval', 'complete', 'limited', 'failed')",
+            name="status",
+        ),
+        CheckConstraint(
+            "event_sequence >= 0 AND input_tokens >= 0 AND output_tokens >= 0 AND cost_nano_usd >= 0",
+            name="nonnegative_usage",
+        ),
+        Index(
+            "uq_runs_active_thread",
+            "sandbox_id",
+            "thread_id",
+            unique=True,
+            postgresql_where=text(
+                "status IN ('pending', 'running', 'awaiting_confirmation', 'awaiting_approval', 'failed')"
+            ),
+        ),
+    )
+
+    thread_id: Mapped[str] = mapped_column(String(100))
+    customer_id: Mapped[str] = mapped_column(String(100))
+    message_id: Mapped[str] = mapped_column(String(100))
+    status: Mapped[str] = mapped_column(String(30), default="pending")
+    output: Mapped[str] = mapped_column(Text, default="")
+    waiting_id: Mapped[str | None] = mapped_column(String(100))
+    waiting_kind: Mapped[str | None] = mapped_column(String(30))
+    error_code: Mapped[str | None] = mapped_column(String(100))
+    event_sequence: Mapped[int] = mapped_column(BigInteger, default=0)
+    input_tokens: Mapped[int] = mapped_column(BigInteger, default=0)
+    output_tokens: Mapped[int] = mapped_column(BigInteger, default=0)
+    cost_nano_usd: Mapped[int] = mapped_column(BigInteger, default=0)
+    updated_at: Mapped[datetime] = mapped_column(
+        UTCDateTime(), server_default=func.now(), onupdate=func.now()
+    )
+
+
+class RunEvent(SandboxRow):
+    """Store ordered public progress with a per-run sequence suitable for SSE replay."""
+
+    __tablename__ = "run_events"
+    __table_args__ = (
+        ForeignKeyConstraint(
+            ["sandbox_id", "run_id", "customer_id"],
+            ["runs.sandbox_id", "runs.id", "runs.customer_id"],
+            ondelete="CASCADE",
+        ),
+        UniqueConstraint("sandbox_id", "run_id", "sequence"),
+        CheckConstraint("id ~ '^evt_[a-z0-9_]+$'", name="id_prefix"),
+        CheckConstraint("sequence > 0", name="sequence"),
+    )
+
+    run_id: Mapped[str] = mapped_column(String(100))
+    customer_id: Mapped[str] = mapped_column(String(100))
+    sequence: Mapped[int] = mapped_column(BigInteger)
+    kind: Mapped[str] = mapped_column(String(60))
+    payload: Mapped[dict[str, object]] = mapped_column(JSONB)
