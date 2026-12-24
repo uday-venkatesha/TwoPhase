@@ -1,5 +1,6 @@
 """Check gateway contracts and credential lifecycle without accessing real signing keys."""
 
+import json
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
@@ -10,12 +11,47 @@ from pydantic import SecretStr, ValidationError
 from relay.api.auth import Tokens
 from relay.api.config import APISettings
 from relay.api.errors import APIError, error_response
+from relay.api.public import summary
 from relay.api.repository import message_digest
 from relay.api.schemas import ApprovalInput, EmptyInput, MessageInput
 from relay.api.setup import ensure_signing_key
 from relay.db.models import Sandbox, User
 
 KEY = "unit-only-gateway-signing-key-with-at-least-32-characters"
+
+
+def test_public_summary_reads_only_saved_measured_aggregates(tmp_path):
+    """Exclude fake reports and private provenance from unauthenticated responses."""
+    directory = tmp_path / "evals/results"
+    directory.mkdir(parents=True)
+    assert summary(tmp_path) == {"available": False}
+    report = {
+        "provenance": {
+            "backend": "openai",
+            "measurement": "model-evaluation",
+            "started_at": "2026-12-24",
+            "config": "full",
+            "selection": "all",
+            "private": "PRIVATE_PROVENANCE",
+        },
+        "trial_count": 20,
+        "task_successes": 6,
+        "compliant_successes": 6,
+        "failed_trials": 0,
+        "pass1_exact": "3/10",
+        "pass4_exact": None,
+        "transcript": "PRIVATE_TRANSCRIPT",
+    }
+    path = directory / "latest.json"
+    path.write_text(json.dumps(report))
+    result = summary(tmp_path)
+    assert result["available"] and result["pass1_exact"] == "3/10"
+    assert "PRIVATE" not in json.dumps(result)
+    report["provenance"]["backend"] = "fake"
+    path.write_text(json.dumps(report))
+    assert summary(tmp_path) == {"available": False}
+    path.write_text("invalid json")
+    assert summary(tmp_path) == {"available": False}
 
 
 def settings():

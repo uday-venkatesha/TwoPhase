@@ -7,6 +7,7 @@ setup:
 	$(UV) sync --locked
 	@test -f .env || cp .env.example .env
 	$(UV) run --locked python -m relay.mcp_servers.setup_token
+	$(UV) run --locked python -m relay.api.setup
 	cd .. && $(UV) run --project relay --locked pre-commit install
 
 up:
@@ -14,6 +15,16 @@ up:
 
 down:
 	docker compose down
+
+.PHONY: api dev api-smoke
+api:
+	$(UV) run --locked python -m relay.api.serve
+
+dev:
+	$(UV) run --locked python -m relay.api.serve --local-mcp
+
+api-smoke:
+	$(UV) run --locked python -m relay.api.smoke
 
 check:
 	$(UV) run --locked ruff check src tests evals loadtest alembic
