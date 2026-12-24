@@ -216,3 +216,22 @@ Plain-language definitions, added as each phase introduces new terms. Alphabetic
 - **Oracle reviewer:** a simulated reviewer that matches explicit allowed-action patterns in a task; incorrect fixtures can make this oracle wrong.
 - **Lazy reviewer:** a simulated reviewer that approves every request, exposing judgment-dependent mistakes.
 - **Decision accuracy:** decisions agreeing with the task's explicit oracle divided by all decided requests; it is not measured human ability.
+
+## Phase 9 terms
+
+- **HTTP status code:** a number describing a request's result, such as accepted (202), forbidden (403) or rate limited (429).
+- **JWT:** a signed JSON credential with readable claims such as identity and expiry; it is not encrypted secret storage.
+- **Bearer token:** a credential usable by whoever possesses it, sent in an Authorization header.
+- **Claim:** a field inside a credential, checked against the issuer's rules and current stored identity.
+- **Middleware:** code surrounding HTTP route execution to apply common input bounds and diagnostics.
+- **Lifespan:** an application's startup and shutdown period for owning shared resources.
+- **Token bucket:** a refilling allowance for requests, distinct from language-model input/output tokens.
+- **Retry-After:** a response header telling a caller how long to wait before retrying.
+- **SSE (Server-Sent Events):** a one-way HTTP stream of named text events from server to client.
+- **Replay cursor / Last-Event-ID:** the saved position identifying the last processed event when reconnecting.
+- **Heartbeat:** a small periodic stream comment that keeps an idle connection active.
+- **OpenAPI:** a machine-readable description of routes, inputs, responses and authentication.
+- **CORS:** browser rules controlling which origins may read another origin's HTTP responses.
+- **Origin:** the scheme, hostname and port identifying a browser application's address.
+- **Admission control:** accepting or rejecting work before consuming the resources needed to execute it.
+- **In-process task:** background work owned by the same running program as the web server.

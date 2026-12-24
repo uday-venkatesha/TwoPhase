@@ -17,9 +17,12 @@ from relay.domain.types import CustomerScope
 class ThreadStore:
     """Check thread ownership before exposing any checkpoint data."""
 
-    def __init__(self, factory: async_sessionmaker[AsyncSession]) -> None:
+    def __init__(
+        self, factory: async_sessionmaker[AsyncSession], *, scope: CustomerScope | None = None
+    ) -> None:
         """Use a fresh transaction for administrative thread operations."""
         self.factory = factory
+        self.bound_scope = scope
 
     async def create(
         self,
@@ -74,11 +77,16 @@ class ThreadStore:
     async def owned(self, thread_id: str, customer_id: str) -> AgentThread:
         """Return the same error for absent and foreign threads, without reading their state."""
         async with self.factory.begin() as session:
-            thread = await session.scalar(
-                select(AgentThread).where(
-                    AgentThread.id == thread_id, AgentThread.customer_id == customer_id
-                )
+            query = select(AgentThread).where(
+                AgentThread.id == thread_id, AgentThread.customer_id == customer_id
             )
+            if self.bound_scope is not None:
+                query = query.where(
+                    AgentThread.sandbox_id == self.bound_scope.sandbox_id,
+                    AgentThread.customer_id == self.bound_scope.customer_id,
+                    AgentThread.actor_id == self.bound_scope.actor_id,
+                )
+            thread = await session.scalar(query)
             if thread is None:
                 raise DomainError("not_found", "Thread not found for this customer")
             await DomainRepository(session, self.scope(thread)).identity()

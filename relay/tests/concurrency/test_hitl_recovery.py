@@ -61,7 +61,10 @@ async def main():
     async with ToolCatalog(settings,10) as tools:
         runner=AgentRunner(settings,ThreadStore(session_factory(engine)),ManagedLLM(FakeLLM(alice_script()),models.agent,rates),tools,models,Tracer(),backend="fake",agent_config="gate_hitl")
         state=await runner.run(os.environ["RELAY_TEST_THREAD"],"cus_alice")
-        Path(os.environ["RELAY_TEST_MARKER"]).write_text(json.dumps({"status":state.status,"request_id":state.waiting_id}))
+        marker = Path(os.environ["RELAY_TEST_MARKER"])
+        temporary = marker.with_suffix(".tmp")
+        temporary.write_text(json.dumps({"status":state.status,"request_id":state.waiting_id}))
+        temporary.replace(marker)
         await asyncio.Event().wait()
 asyncio.run(main())
 """

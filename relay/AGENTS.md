@@ -174,7 +174,7 @@ These protect real money in a real product. Never weaken them, even to make a te
   handler contains business logic. The policy gate is pure functions over plain data,
   so it can be tested without a database or a model.
 - IDs are prefixed strings: `cus_`, `card_`, `usr_`, `ch_`, `rf_`, `fee_`, `fr_`,
-  `dsp_`, `tkt_`, `aud_`, `op_`, `thr_`, `run_`, `cfm_`, `apr_`, `job_`, `sbx_`, `rdr_`.
+  `dsp_`, `tkt_`, `aud_`, `op_`, `thr_`, `run_`, `cfm_`, `apr_`, `job_`, `sbx_`, `rdr_`, `msg_`, `evt_`.
 - Every module and public function has a docstring. Comments explain *why*, not *what*.
 - Structured JSON logs via `structlog`, with `request_id`, `thread_id` and `run_id` on
   every line. No `print`.
@@ -234,12 +234,15 @@ or source. Known traps:
 
 ## 12. Commands
 
-Available after Phase 8 implementation, from either Git's root or `relay/`:
+Available after Phase 9 implementation, from either Git's root or `relay/`:
 
 ```
 make setup        # install locked Python deps and pre-commit hooks; create .env if absent
 make up           # start Postgres and Redis; wait until healthy
 make down         # stop local services, preserving Postgres data
+make dev          # local API + private MCP servers; in-process runs, no worker/reload yet
+make api          # API only, using separately started private MCP servers
+make api-smoke    # free scripted HTTP acceptance against make dev on localhost:8000
 make check        # ruff + mypy --strict + pytest (fast suite)
 make migrate      # apply Alembic migrations to the configured Postgres database
 make seed         # create the deterministic template; safe to repeat
@@ -266,7 +269,6 @@ protections in section 7. Preserve that scope until their owning phases; see ADR
 Planned targets, introduced only when their phase needs them:
 
 ```
-make dev          # API + worker + MCP servers with reload
 make web          # frontend dev server
 make loadtest     # 100 virtual users against FakeLLM
 ```
@@ -330,3 +332,12 @@ docs/                    architecture, phases, policies, evals, design, progress
 learn/                   beginner guides, one per phase
 .github/workflows/       CI and deploy
 ```
+
+Phase 9 adds expiring demo bearer tokens, Redis admission limits, atomic message/run
+intake, exact customer/reviewer HTTP controls and Postgres-backed SSE replay.
+`make setup` generates API_SIGNING_KEY privately once. API_BACKEND defaults to fake
+even when OPENAI_API_KEY is present; openai is an explicit server-side paid opt-in.
+Only full mode is exposed. API intake temporarily stores private text attachments
+until durable graph progress returns; failed intake retains them for explicit resume.
+The API rejects production mode. Worker dispatch and approval leases remain later
+phases; see ADR-0016 and docs/API.md for HTTP contracts and operational limits.

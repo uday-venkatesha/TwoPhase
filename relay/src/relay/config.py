@@ -25,6 +25,7 @@ class Settings(BaseSettings):
     database_url: SecretStr
     redis_url: SecretStr
     internal_service_token: SecretStr | None = None
+    api_signing_key: SecretStr | None = None
     project_dir: Path = Path(".")
     embedding_cache_dir: Path = Path(".cache/embeddings")
     openai_api_key: SecretStr | None = None
@@ -42,7 +43,7 @@ class Settings(BaseSettings):
         """Treat blank example settings as absent, never as usable credentials."""
         return None if value == "" else value
 
-    @field_validator("internal_service_token", mode="before")
+    @field_validator("internal_service_token", "api_signing_key", mode="before")
     @classmethod
     def validate_service_token(cls, value: object) -> object:
         """Allow non-server commands without a token, but reject weak configured tokens."""

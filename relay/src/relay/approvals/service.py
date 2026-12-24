@@ -1,6 +1,7 @@
 """Record exact customer/reviewer decisions and durable wake-ups in one transaction."""
 
 import json
+from collections.abc import Awaitable, Callable
 from datetime import UTC, datetime
 from typing import Literal
 from uuid import NAMESPACE_URL, uuid4, uuid5
@@ -41,9 +42,15 @@ def request_id(kind: RequestKind, key: str) -> str:
 class ReviewService:
     """Expose local listing and decisions; public authentication and queue leases arrive later."""
 
-    def __init__(self, factory: async_sessionmaker[AsyncSession]) -> None:
+    def __init__(
+        self,
+        factory: async_sessionmaker[AsyncSession],
+        *,
+        on_decision: Callable[[AsyncSession, ReviewRequest], Awaitable[None]] | None = None,
+    ) -> None:
         """Share the existing database pool without sharing transaction sessions."""
         self.factory = factory
+        self.on_decision = on_decision
 
     async def prepare(
         self, action: ProposedAction, scope: CustomerScope, decision: GateDecision
@@ -224,6 +231,9 @@ class ReviewService:
             )
         )
         await session.flush()
+
+        if self.on_decision is not None:
+            await self.on_decision(session, request)
 
     async def pending(self, sandbox_id: str, actor_id: str) -> list[ApprovalRequest]:
         """List only requests the stored reviewer role can decide in this sandbox."""

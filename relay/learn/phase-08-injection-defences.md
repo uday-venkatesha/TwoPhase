@@ -171,8 +171,13 @@ attack suite cannot prove that unseen instructions will fail.
 ## How this connects
 
 Phase 7 supplied durable human decisions. This phase restricts what narrative text
-the action model sees while keeping those decisions mandatory. Phase 9 will add
-the authenticated HTTP gateway; it has not started.
+the action model sees while keeping those decisions mandatory.
+
+**Changed in phase 09:** the authenticated HTTP gateway now exposes full-mode
+runs and exact customer/reviewer controls. Pending API attachments also have a
+private intake copy, cleared after durable graph progress returns; failed intake
+retains it for explicit recovery. Raw attachments still stay out of action-model
+history and full-graph checkpoints. See the [gateway guide](phase-09-api-gateway.md).
 
 
 ## Saved result files

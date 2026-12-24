@@ -10,6 +10,7 @@ readme = "README.md"
 requires-python = ">=3.12,<3.13"
 dependencies = [
     "alembic==1.20.1",
+    "fastapi==0.168.4",
     "fastembed==0.10.0",
     "httpx2==2.18.1",
     "huggingface-hub==2.8.0",
@@ -23,7 +24,9 @@ dependencies = [
     "psycopg[binary]==3.3.10",
     "pydantic==2.14.4",
     "pydantic-settings==2.16.4",
+    "pyjwt==2.15.1",
     "PyYAML==6.0.5",
+    "redis==8.2.1",
     "SQLAlchemy[asyncio]==2.1.10",
     "starlette==1.11.2",
     "structlog==26.1.0",
